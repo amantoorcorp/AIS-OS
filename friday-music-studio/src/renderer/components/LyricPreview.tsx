@@ -28,6 +28,8 @@ export interface ShortFrame {
   focusY: number;
   zoom: number;
   fit: 'fill' | 'whole';
+  /** Darkening over the picture, 0 to 0.8. */
+  dim?: number;
   /** Width divided by height of the picture, needed to turn a drag into a move. */
   imageAspect: number;
   /** A picture just for the Short. Falls back to the video's background. */
@@ -103,7 +105,7 @@ export function LyricPreview({
       {whole && <img className="blurfill" src={assetUrl(pic!.id)} alt="" draggable={false} />}
       {pic?.kind === 'image' && <img className={`${drift ? 'drift' : ''} ${whole ? 'whole' : ''}`} style={fillStyle} src={assetUrl(pic.id)} alt="" draggable={false} />}
       {pic?.kind === 'video' && <video src={assetUrl(pic.id)} muted loop autoPlay playsInline />}
-      {pic && <div className="dim" style={{ opacity: branding.backgroundDim }} />}
+      {pic && <div className="dim" style={{ opacity: short ? short.dim ?? 0 : branding.backgroundDim }} />}
       {branding.logoAssetId && <img className={`logo-img ${branding.watermarkPosition}`} style={{ width: `${branding.logoSize}%` }} src={assetUrl(branding.logoAssetId)} alt="" draggable={false} />}
       {branding.watermarkText && (
         <div className={`watermark ${branding.watermarkPosition}`} style={{ fontFamily: `"${branding.fontFamily}", sans-serif` }}>

@@ -74,6 +74,7 @@ export const channels = {
         focusY: z.number().min(0).max(1),
         zoom: z.number().min(1).max(3),
         fit: z.enum(['fill', 'whole']),
+        dim: z.number().min(0).max(0.8).optional(),
         backgroundAssetId: id.nullable().optional(),
       })
       .optional(),

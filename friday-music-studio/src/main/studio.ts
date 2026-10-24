@@ -413,7 +413,7 @@ export class StudioService {
       height: frame.height,
       ...(short ? { audioStartSec: short.startMs / 1000, audioFadeSec: 0.6, focusX: short.focusX, focusY: short.focusY, zoom: short.zoom } : {}),
       background,
-      backgroundDim: project.backgroundAssetId ? project.branding.backgroundDim : 0,
+      backgroundDim: short ? short.dim ?? 0 : project.backgroundAssetId ? project.branding.backgroundDim : 0,
       backgroundMotion: project.branding.backgroundMotion,
       backgroundFit: short ? short.fit : project.branding.backgroundFit,
       backgroundSize: backgroundSize ?? undefined,

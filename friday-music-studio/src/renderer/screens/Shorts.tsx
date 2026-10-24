@@ -115,6 +115,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
   const [focus, setFocus] = useState({ x: 0.5, y: 0.5 });
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState<'fill' | 'whole'>('fill');
+  const [dim, setDim] = useState(0);
   const [quality, setQuality] = useState<'1080p' | '4k'>('1080p');
   const [render, setRender] = useState<RenderProgressEvent | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -400,7 +401,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                   branding={project.branding}
                   background={null}
                   cue={current}
-                  short={{ focusX: focus.x, focusY: focus.y, zoom, fit, imageAspect, assetId: picture?.id ?? null, onPan: (x, y) => setFocus({ x, y }) }}
+                  short={{ focusX: focus.x, focusY: focus.y, zoom, fit, dim, imageAspect, assetId: picture?.id ?? null, onPan: (x, y) => setFocus({ x, y }) }}
                 />
               </div>
               <div className="controls">
@@ -408,6 +409,10 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                 <label className="field">
                   <span>Zoom ({Math.round(zoom * 100)}%)</span>
                   <input type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+                </label>
+                <label className="field">
+                  <span>Background dim ({Math.round(dim * 100)}%)</span>
+                  <input type="range" min={0} max={0.8} step={0.05} value={dim} onChange={(e) => setDim(Number(e.target.value))} />
                 </label>
                 <label className="field">
                   <span>Picture fit</span>
@@ -448,6 +453,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                       focusY: focus.y,
                       zoom,
                       fit,
+                      dim,
                       backgroundAssetId: picture?.id ?? null,
                     });
                     setRender({ jobId: r.jobId, projectId: project.id, status: 'running', progress: 0, error: null });

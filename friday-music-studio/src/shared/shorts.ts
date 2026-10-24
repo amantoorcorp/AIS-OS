@@ -23,6 +23,8 @@ export interface ShortSpec {
   backgroundAssetId?: string | null;
   /** fill = crop the picture to fill the frame. whole = whole picture across the middle with a blurred copy above and below. */
   fit: 'fill' | 'whole';
+  /** Darkening over the picture, 0 to 0.8. Missing = 0 (no dim). */
+  dim?: number;
 }
 
 /** Keeps a requested window inside the song and inside the Shorts limits. */
@@ -37,6 +39,7 @@ export function clampShort(spec: ShortSpec, audioMs: number): ShortSpec {
     focusY: unit(spec.focusY, 0.5),
     zoom: Number.isFinite(spec.zoom) ? Math.min(3, Math.max(1, spec.zoom)) : 1,
     fit: spec.fit,
+    dim: Number.isFinite(spec.dim) ? Math.min(0.8, Math.max(0, spec.dim!)) : 0,
     ...(spec.backgroundAssetId ? { backgroundAssetId: spec.backgroundAssetId } : {}),
   };
 }
