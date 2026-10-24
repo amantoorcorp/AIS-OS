@@ -486,6 +486,34 @@ describe('generation approval (mock provider)', () => {
     await expect(studio.createMix('x', [ids[0]!], { crossfadeMs: 1000, auto: false, matchTempo: false, picture: { type: 'first' } })).rejects.toThrow(/at least two/);
   }, 120_000);
 
+  it('each song keeps its own picture: the picture changes when the song changes', async () => {
+    const ids: string[] = [];
+    const colours = ['red', 'lime', 'blue'];
+    for (const [i, c] of colours.entries()) {
+      const p = studio.createProject(`Slide Song ${i + 1}`, 'HEATDRIFT');
+      const f = path.join(fixtures, `slide${i}.mp3`);
+      await synthesizeTone('ffmpeg', f, 8, 300 + i * 100);
+      const pic = path.join(fixtures, `slide${i}.png`);
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${c}:s=1920x1080`, '-frames:v', '1', pic]);
+      await studio.importAsset(p.id, 'audio', f);
+      await studio.importAsset(p.id, 'image', pic);
+      ids.push(p.id);
+    }
+    const { project, mix } = await studio.createMix('Slides', ids, { crossfadeMs: 2000, auto: false, matchTempo: false, picture: { type: 'each' } });
+    expect(mix.slideAssetIds).toHaveLength(3);
+    expect(new Set(mix.slideAssetIds).size).toBe(3);
+    studio.updateProject(project.id, { branding: { ...studio.getDetail(project.id).project.branding, backgroundDim: 0 } });
+    const { spec, output } = await renderProject(project.id);
+    expect(spec.slides).toHaveLength(3);
+    expect(output.verified).toBe(true);
+    const stored = store.getRender(output.id)!.storedPath;
+    const pixel = (t: number) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(t), '-i', stored, '-frames:v', '1', '-vf', 'format=rgb24,crop=1:1:20:20', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+    const [a, b, c] = [pixel(2), pixel(9), pixel(16)].map((buf) => [buf[0]!, buf[1]!, buf[2]!]);
+    expect(a![0]).toBeGreaterThan(200); // red
+    expect(b![1]).toBeGreaterThan(200); // green
+    expect(c![2]).toBeGreaterThan(200); // blue
+  }, 180_000);
+
   it('auto blend: matches tempo, blends by intro/outro, scales the lyrics, and takes a preset picture', async () => {
     const kick = (file: string, bpm: number) => {
       const beat = (60 / bpm).toFixed(6);

@@ -2,7 +2,7 @@
 // plain Node. Electron glue (dialogs, windows, utilityProcess) lives in main.ts.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { createReadStream, promises as fs } from 'node:fs';
+import { createReadStream, readFileSync, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cuesFromAlignment } from '../shared/align';
@@ -66,7 +66,7 @@ interface PendingGeneration {
   expiresAt: number;
 }
 
-export type MixPicture = { type: 'first' } | { type: 'preset'; id: string } | { type: 'upload'; token: string };
+export type MixPicture = { type: 'first' } | { type: 'each' } | { type: 'preset'; id: string } | { type: 'upload'; token: string };
 
 export class StudioService {
   readonly providers: MusicProvider[];
@@ -345,6 +345,29 @@ export class StudioService {
 
   // ---------- render ----------
 
+  /** For a mix built with "each song's own picture": which picture shows when, from mix.json. */
+  private mixSlides(projectId: string): RenderSpec['slides'] {
+    try {
+      const info = JSON.parse(readFileSync(path.join(this.projectDir(projectId), 'mix.json'), 'utf8')) as MixInfo;
+      const ids = info.slideAssetIds;
+      if (!ids || ids.length < 2 || ids.length !== info.tracks.length) return undefined;
+      const slides: NonNullable<RenderSpec['slides']> = [];
+      for (let i = 0; i < ids.length; i++) {
+        const a = this.store.getAssetPath(ids[i]!);
+        if (!a || a.asset.projectId !== projectId || a.asset.kind !== 'image') return undefined;
+        slides.push({
+          path: a.storedPath,
+          ...(a.asset.width && a.asset.height ? { size: { width: a.asset.width, height: a.asset.height } } : {}),
+          fromSec: i === 0 ? 0 : info.tracks[i]!.startMs / 1000,
+          fadeSec: i === 0 ? 0 : (info.fadesMs[i] ?? 0) / 1000,
+        });
+      }
+      return slides;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Builds a render spec from stored state only; the renderer supplies nothing but a project ID. */
   prepareRender(projectId: string, quality: RenderQuality = '1080p', shortSpec?: ShortSpec): { job: Job; spec: RenderSpec } {
     const project = this.requireProject(projectId);
@@ -396,6 +419,7 @@ export class StudioService {
       backgroundSize: backgroundSize ?? undefined,
       ...(bgAssetId ? { backgroundAssetId: bgAssetId } : {}),
       logo: logo ?? undefined,
+      ...(short ? {} : { slides: this.mixSlides(projectId) }),
       assContent: short ? buildAss(renderCues, project.branding, short.lengthMs, { width: SHORT_WIDTH, height: SHORT_HEIGHT }) : buildAss(cues, project.branding, durationSec * 1000),
       fontsDir: path.join(this.bundledDir, 'fonts'),
     };
@@ -615,7 +639,7 @@ export class StudioService {
   async applyUpscale(projectId: string, spec: RenderSpec, quality: RenderQuality): Promise<RenderSpec> {
     const project = this.requireProject(projectId);
     const bgId = spec.backgroundAssetId ?? project.backgroundAssetId;
-    if (!bgId || spec.background.kind !== 'image') return spec;
+    if (!bgId || spec.background.kind !== 'image' || spec.slides) return spec;
     const a = this.store.getAssetPath(bgId);
     if (!a || !needsUpscale({ enabled: project.branding.backgroundUpscale === true, quality, kind: a.asset.kind, widthPx: a.asset.width })) return spec;
     const up = await upscalePicture(this.dataDir, path.join(this.projectDir(projectId), 'upscaled'), bgId, a.storedPath);
@@ -680,6 +704,17 @@ export class StudioService {
    * With auto blend each blend is as long as the quiet outro and intro it joins; with match tempo each song is
    * sped up or slowed down a little (pitch stays) to the song before it. Original songs are never changed.
    */
+  /** Copies a still picture of another project into this one. Returns the new asset id, or null when it is not a picture. */
+  private async copyPictureInto(projectId: string, assetsDir: string, srcAssetId: string): Promise<string | null> {
+    const bg = this.store.getAssetPath(srcAssetId);
+    if (!bg || bg.asset.kind !== 'image') return null;
+    const id = randomUUID();
+    const dest = path.join(assetsDir, `${id}${path.extname(bg.storedPath)}`);
+    await fs.copyFile(this.assertInsideData(bg.storedPath), dest);
+    this.store.addAsset({ id, projectId, kind: 'image', source: 'local_import', providerId: null, originalName: bg.asset.originalName, storedPath: dest, mime: bg.asset.mime, sizeBytes: bg.asset.sizeBytes, durationSec: null, width: bg.asset.width, height: bg.asset.height });
+    return id;
+  }
+
   async createMix(title: string, projectIds: string[], opts: MixOptions & { picture: MixPicture }): Promise<{ project: Project; mix: MixInfo }> {
     if (projectIds.length < MIX_MIN_SONGS) throw new Error('Choose at least two songs.');
     if (projectIds.length > MIX_MAX_SONGS) throw new Error(`A mix can hold at most ${MIX_MAX_SONGS} songs.`);
@@ -700,6 +735,7 @@ export class StudioService {
     const dir = this.projectDir(mix.id);
     const assets = path.join(dir, 'assets');
     await fs.mkdir(assets, { recursive: true });
+    let slideAssetIds: string[] | undefined;
     try {
       const audioId = randomUUID();
       const storedPath = path.join(assets, `${audioId}.m4a`);
@@ -722,15 +758,30 @@ export class StudioService {
         if (!held) throw new Error('That picture is no longer available. Choose it again.');
         await this.importAsset(mix.id, 'image', path.join(holdDir, held));
         await fs.rm(path.join(holdDir, held), { force: true });
-      } else if (first.backgroundAssetId) {
-        const bg = this.store.getAssetPath(first.backgroundAssetId);
-        if (bg && bg.asset.kind === 'image') {
-          const bgId = randomUUID();
-          const bgPath = path.join(assets, `${bgId}${path.extname(bg.storedPath)}`);
-          await fs.copyFile(bg.storedPath, bgPath);
-          this.store.addAsset({ id: bgId, projectId: mix.id, kind: 'image', source: 'local_import', providerId: null, originalName: bg.asset.originalName, storedPath: bgPath, mime: bg.asset.mime, sizeBytes: bg.asset.sizeBytes, durationSec: null, width: bg.asset.width, height: bg.asset.height });
-          this.store.updateProject(mix.id, { backgroundAssetId: bgId });
+      } else if (opts.picture.type === 'each') {
+        // Every song keeps its own picture. A song without one shows the picture before it (or the first one found).
+        const copies = new Map<string, string>();
+        const own: (string | null)[] = [];
+        for (const s of songs) {
+          const src = s.project.backgroundAssetId;
+          if (!src) {
+            own.push(null);
+            continue;
+          }
+          if (!copies.has(src)) {
+            const id = await this.copyPictureInto(mix.id, assets, src);
+            if (id) copies.set(src, id);
+          }
+          own.push(copies.get(src) ?? null);
         }
+        const firstFound = own.find((x) => x) ?? null;
+        let last = firstFound;
+        slideAssetIds = own.map((x) => (last = x ?? last)).map((x) => x ?? '');
+        if (firstFound) this.store.updateProject(mix.id, { backgroundAssetId: firstFound });
+        else slideAssetIds = undefined;
+      } else if (first.backgroundAssetId) {
+        const bgId = await this.copyPictureInto(mix.id, assets, first.backgroundAssetId);
+        if (bgId) this.store.updateProject(mix.id, { backgroundAssetId: bgId });
       }
 
       // A song played faster or slower has its lyric times scaled the same way.
@@ -754,6 +805,7 @@ export class StudioService {
         totalMs: plan.totalMs,
         tracks: songs.map((s, i) => ({ projectId: s.project.id, title: s.project.title, artist: s.project.artist, startMs: plan.tracks[i]!.startMs, endMs: plan.tracks[i]!.endMs, durationMs: plan.tracks[i]!.durationMs, bpm: s.a.bpm, tempoRatio: Math.round(plan.ratios[i]! * 10000) / 10000 })),
         tracklist: tracklist(songs.map((s, i) => ({ title: s.project.title, artist: s.project.artist, startMs: plan.tracks[i]!.startMs })), plan.totalMs),
+        ...(slideAssetIds ? { slideAssetIds } : {}),
         createdAt: new Date().toISOString(),
       };
       await fs.writeFile(path.join(dir, 'mix.json'), JSON.stringify(info, null, 2), 'utf8');

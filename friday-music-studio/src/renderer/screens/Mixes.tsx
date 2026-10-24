@@ -17,7 +17,7 @@ interface SongRow {
   mock: boolean;
 }
 
-type Picture = { type: 'first' } | { type: 'preset'; id: string } | { type: 'upload'; token: string; name: string };
+type Picture = { type: 'first' } | { type: 'each' } | { type: 'preset'; id: string } | { type: 'upload'; token: string; name: string };
 
 const mmss = (ms: number) => {
   const s = Math.round(ms / 1000);
@@ -39,7 +39,7 @@ export function Mixes({ open }: ScreenProps) {
   const [auto, setAuto] = useState(true);
   const [matchTempo, setMatchTempo] = useState(true);
   const [analysis, setAnalysis] = useState<Record<string, SongAnalysis & { projectId: string; title: string }>>({});
-  const [picture, setPicture] = useState<Picture>({ type: 'first' });
+  const [picture, setPicture] = useState<Picture>({ type: 'each' });
   const [made, setMade] = useState<{ project: Project; mix: MixInfo } | null>(null);
   const [loading, setLoading] = useState(true);
   const { busy, error, setError, run } = useAction();
@@ -95,7 +95,7 @@ export function Mixes({ open }: ScreenProps) {
       const rows = await api.analyzeMix(chosen);
       setAnalysis((a) => ({ ...a, ...Object.fromEntries(rows.map((r) => [r.projectId, r])) }));
     });
-  const pictureLabel = picture.type === 'first' ? "the first song's picture" : picture.type === 'preset' ? BACKGROUND_PRESETS.find((p) => p.id === picture.id)?.label ?? picture.id : picture.name;
+  const pictureLabel = picture.type === 'each' ? "each song's own picture (it changes when the song changes)" : picture.type === 'first' ? "the first song's picture" : picture.type === 'preset' ? BACKGROUND_PRESETS.find((p) => p.id === picture.id)?.label ?? picture.id : picture.name;
 
   return (
     <div className="screen wide">
@@ -172,8 +172,11 @@ export function Mixes({ open }: ScreenProps) {
       <Section title="3 · The picture">
         <p className="muted small-text">Now: <b>{pictureLabel}</b>. You can still change it, and everything else, after the mix is built.</p>
         <div className="presets">
+          <button className={`preset ${picture.type === 'each' ? 'active' : ''}`} onClick={() => setPicture({ type: 'each' })}>
+            <span style={{ padding: 18, display: 'block' }}>Each song's own picture</span>
+          </button>
           <button className={`preset ${picture.type === 'first' ? 'active' : ''}`} onClick={() => setPicture({ type: 'first' })}>
-            <span style={{ padding: 18, display: 'block' }}>First song's picture</span>
+            <span style={{ padding: 18, display: 'block' }}>One picture (first song's)</span>
           </button>
           {BACKGROUND_PRESETS.map((p) => (
             <button key={p.id} className={`preset ${picture.type === 'preset' && picture.id === p.id ? 'active' : ''}`} title={p.label} onClick={() => setPicture({ type: 'preset', id: p.id })}>

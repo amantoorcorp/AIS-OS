@@ -5,7 +5,7 @@
 import type { LyricCue } from './types';
 
 export const MIX_MIN_SONGS = 2;
-export const MIX_MAX_SONGS = 40;
+export const MIX_MAX_SONGS = 100;
 export const MIX_MAX_CROSSFADE_MS = 15_000;
 /** The crossfade may not be longer than this share of the shortest song, or songs would blur together. */
 const MAX_SHARE_OF_SONG = 0.34;
@@ -167,5 +167,7 @@ export interface MixInfo {
   totalMs: number;
   tracks: { projectId: string; title: string; artist: string; startMs: number; endMs: number; durationMs: number; bpm: number | null; tempoRatio: number }[];
   tracklist: string;
+  /** One picture (an asset of the mix project) per song, shown while that song plays. Absent for a single picture. */
+  slideAssetIds?: string[];
   createdAt: string;
 }

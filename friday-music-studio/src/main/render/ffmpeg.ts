@@ -33,6 +33,11 @@ export interface RenderSpec {
   focusY?: number;
   /** Zoom into the picture (1 = just fills the frame). */
   zoom?: number;
+  /**
+   * Several pictures that change during the video (a long mix: one picture per song). Each takes over at fromSec
+   * with a dissolve of fadeSec. Stills only, no drift. The first one has fromSec 0.
+   */
+  slides?: { path: string; size?: { width: number; height: number }; fromSec: number; fadeSec: number }[];
   /** Which picture asset the background is, for caching the AI upscale. */
   backgroundAssetId?: string;
   /** Logo picture laid over the video in a corner, below the lyrics' layer order (above the background). */
@@ -74,7 +79,7 @@ export function backgroundInput(spec: RenderSpec): string[] {
 }
 
 /** Picture geometry, motion and dim: everything that decides what the background looks like, before lyrics and colour encoding. */
-export function backgroundFilters(spec: RenderSpec): string[] {
+export function backgroundFilters(spec: RenderSpec, tag = ''): string[] {
   const W = spec.width ?? 1920;
   const H = spec.height ?? 1080;
   const bg = spec.background;
@@ -99,7 +104,7 @@ export function backgroundFilters(spec: RenderSpec): string[] {
     : whole
       ? [
           // Whole picture centred; a cheap blurred, cropped copy fills the bars.
-          `split=2[a][b];[a]scale=${vertical ? '270:480' : '480:270'}:force_original_aspect_ratio=increase,crop=${vertical ? '270:480' : '480:270'},boxblur=8:2,scale=${W}:${H}[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2`,
+          `split=2[a${tag}][b${tag}];[a${tag}]scale=${vertical ? '270:480' : '480:270'}:force_original_aspect_ratio=increase,crop=${vertical ? '270:480' : '480:270'},boxblur=8:2,scale=${W}:${H}[bg${tag}];[b${tag}]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[fg${tag}];[bg${tag}][fg${tag}]overlay=(W-w)/2:(H-h)/2`,
           'setsar=1',
           `fps=${FPS}`,
         ]
@@ -120,13 +125,39 @@ export function encoderTuning(height: number, backgroundKind: 'image' | 'video' 
 
 export function buildFfmpegArgs(spec: RenderSpec, partialPath: string): string[] {
   const audioIn = spec.audioStartSec ? ['-ss', spec.audioStartSec.toFixed(3), '-i', spec.audioPath] : ['-i', spec.audioPath];
-  const args = ['-hide_banner', '-nostdin', '-y', ...backgroundInput(spec), ...audioIn];
   const W = spec.width ?? 1920;
   const H = spec.height ?? 1080;
-  if (spec.logo) args.push('-loop', '1', '-framerate', String(FPS), '-i', spec.logo.path); // input 2
-  const filters = backgroundFilters(spec);
+  const slides = spec.slides && spec.slides.length > 1 ? spec.slides : null;
+  const args = ['-hide_banner', '-nostdin', '-y'];
+  let bgGraph: string;
+  let audioIdx = 1;
+  if (slides) {
+    // One looped still per picture, each framed like a single background, then dissolved into each other.
+    slides.forEach((sl, i) => {
+      const end = i < slides.length - 1 ? slides[i + 1]!.fromSec + slides[i + 1]!.fadeSec : spec.durationSec;
+      args.push('-loop', '1', '-framerate', String(FPS), '-t', Math.max(1, end - sl.fromSec + 1).toFixed(3), '-i', sl.path);
+    });
+    audioIdx = slides.length;
+    const parts = slides.map((sl, i) => {
+      const one: RenderSpec = { ...spec, background: { kind: 'image', path: sl.path }, backgroundSize: sl.size, backgroundMotion: 'none' };
+      return `[${i}:v]${backgroundFilters(one, `_${i}`).join(',')}[s${i}]`;
+    });
+    let prev = 's0';
+    slides.slice(1).forEach((sl, k) => {
+      const out = k === slides.length - 2 ? 'bgv' : `x${k + 1}`;
+      parts.push(`[${prev}][s${k + 1}]xfade=transition=fade:duration=${Math.max(0.1, sl.fadeSec).toFixed(3)}:offset=${sl.fromSec.toFixed(3)}[${out}]`);
+      prev = out;
+    });
+    bgGraph = parts.join(';');
+  } else {
+    args.push(...backgroundInput(spec));
+    bgGraph = `[0:v]${backgroundFilters(spec).join(',')}[bgv]`;
+  }
+  args.push(...audioIn);
+  if (spec.logo) args.push('-loop', '1', '-framerate', String(FPS), '-i', spec.logo.path); // input after the audio
+  const logoIdx = audioIdx + 1;
   // Relative filename: avoids filter-graph escaping of absolute paths. cwd = workDir.
-  filters.push(spec.fontsDir ? 'subtitles=filename=lyrics.ass:fontsdir=fonts' : 'subtitles=filename=lyrics.ass');
+  const subs = spec.fontsDir ? 'subtitles=filename=lyrics.ass:fontsdir=fonts' : 'subtitles=filename=lyrics.ass';
   // The logo goes on while everything is still RGB, so colours are converted once, together.
   let graph: string;
   const encode = [
@@ -142,15 +173,15 @@ export function buildFfmpegArgs(spec: RenderSpec, partialPath: string): string[]
     const width = Math.max(16, Math.round((W * Math.min(30, Math.max(3, spec.logo.widthPercent))) / 100 / 2) * 2);
     const margin = Math.round((50 / 1920) * W);
     const pos = spec.logo.position === 'bottom_right' ? `x=W-w-${margin}:y=H-h-${margin}` : `x=${margin}:y=${margin}`;
-    graph = `[0:v]${filters.join(',')}[sv];[2:v]format=rgba,scale=${width}:-1:flags=lanczos[lg];[sv][lg]overlay=${pos}:format=auto[ov];[ov]${encode.join(',')}[v]`;
+    graph = `${bgGraph};[bgv]${subs}[sv];[${logoIdx}:v]format=rgba,scale=${width}:-1:flags=lanczos[lg];[sv][lg]overlay=${pos}:format=auto[ov];[ov]${encode.join(',')}[v]`;
   } else {
-    graph = `[0:v]${[...filters, ...encode].join(',')}[v]`;
+    graph = `${bgGraph};[bgv]${[subs, ...encode].join(',')}[v]`;
   }
 
   args.push(
     '-filter_complex', graph,
     '-map', '[v]',
-    '-map', '1:a:0',
+    '-map', `${audioIdx}:a:0`,
     ...(spec.audioFadeSec
       ? ['-af', `afade=t=in:d=${Math.min(0.3, spec.audioFadeSec).toFixed(2)},afade=t=out:st=${Math.max(0, spec.durationSec - spec.audioFadeSec).toFixed(3)}:d=${spec.audioFadeSec.toFixed(2)}`]
       : []),
