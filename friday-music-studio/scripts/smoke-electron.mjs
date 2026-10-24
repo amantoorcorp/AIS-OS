@@ -25,7 +25,7 @@ const app = await electron.launch({ args, env: { ...process.env, FMS_DATA_DIR: d
 const step = (m) => console.log(`✓ ${m}`);
 try {
   const win = await app.firstWindow();
-  await win.waitForSelector('text=Dashboard');
+  await win.waitForSelector('text=Your songs');
   step('app launched');
 
   const isolation = await win.evaluate(() => ({
@@ -43,9 +43,10 @@ try {
   await win.screenshot({ path: path.join(shots, '01-dashboard.png') });
 
   // Song Studio: create project, lyrics.
-  await win.click('button.nav:has-text("Song Studio")');
-  await win.fill('input[placeholder="New song title"]', 'Friday Lights');
-  await win.click('button:has-text("Create project")');
+  await win.click('button.nav:has-text("Song")');
+  await win.click('button:has-text("+ New project")');
+  await win.fill('input[aria-label="New song title"]', 'Friday Lights');
+  await win.click('form button:has-text("Create")');
   await win.waitForSelector('text=Rights-review notes');
   await win.getByRole('textbox', { name: 'Artist', exact: true }).fill('Friday');
   await win.getByRole('textbox', { name: 'Lyrics', exact: true }).fill('[Verse]\nCity lights are calling me\nDancing on the edge of time\n\n[Chorus]\nThis is our Friday night\nWe never let it go');
@@ -75,11 +76,13 @@ try {
 
   await win.click('button:has-text("Open Video Studio")');
   await win.waitForSelector('text=Lyric cues');
+  await win.click('[role=tab]:has-text("Look")');
   await stub(imageFile);
   await win.click('button:has-text("Import image")');
   await win.waitForFunction(() => document.querySelector('.preview img')?.complete && document.querySelector('.preview img').naturalWidth > 0);
   step('background image imported and served over fms-media://');
 
+  await win.click('[role=tab]:has-text("Lyrics & timing")');
   await win.click('button:has-text("Cues from lyrics")');
   await win.click('button:has-text("Spread evenly")');
   const audioReady = await win.waitForFunction(() => {
@@ -99,6 +102,7 @@ try {
   const lyric = await win.locator('.preview .lyric').innerText();
   step(`seek updates preview lyric: "${lyric.replace(/\n/g, ' / ')}"`);
 
+  await win.click('[role=tab]:has-text("Look")');
   await win.click('button:has-text("Apply Sky Lyric style")');
   await win.waitForFunction(() => getComputedStyle(document.querySelector('.preview .lyric')).fontFamily.includes('Permanent Marker'));
   await win.waitForFunction(() => document.fonts.check('40px "Permanent Marker"'));
@@ -110,10 +114,12 @@ try {
   await win.click('.preset:has-text("Sunset")');
   step('background presets switch');
 
+  await win.click('[role=tab]:has-text("Lyrics & timing")');
   await win.click('button:has-text("Save cues")');
   await win.waitForSelector('.badge:has-text("unsaved")', { state: 'detached' });
   await win.screenshot({ path: path.join(shots, '03-video-studio.png') });
 
+  await win.click('[role=tab]:has-text("Export")');
   await win.click('button:has-text("Export MP4")');
   await win.waitForSelector('text=Output verified', { timeout: 120_000 });
   step('MP4 exported and verified');

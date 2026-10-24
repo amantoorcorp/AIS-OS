@@ -303,6 +303,12 @@ function registerHandlers() {
     return true;
   });
 
+  handle('app:tools', () => studio.appTools(app.getVersion()));
+  handle('app:openData', async () => {
+    const err = await shell.openPath(dataDir);
+    if (err) throw new Error(err);
+    return true;
+  });
   handle('mix:analyze', ({ projectIds }) => studio.analyzeSongs(projectIds));
   handle('mix:pickPicture', async () => {
     const res = await dialog.showOpenDialog(mainWindow!, { title: 'Choose the picture for the mix', properties: ['openFile'], filters: [{ name: 'image', extensions: IMPORT_EXTENSIONS.image }] });

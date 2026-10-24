@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, ErrorBanner, Section } from '../components/common';
+import { PageHeader } from '../components/ui';
 import type { ProviderInfo } from '../../shared/types';
 
 export function Connections() {
@@ -12,7 +13,7 @@ export function Connections() {
 
   return (
     <div className="screen">
-      <h1>Connections</h1>
+      <PageHeader title="Connections" subtitle="Music providers and publishing accounts. Nothing is generated or uploaded without your approval." />
       <ErrorBanner error={error} />
       <Section title="Music providers">
         <ul className="list">

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, renderUrl } from '../api';
 import type { ScreenProps } from '../App';
-import { Badge, ErrorBanner, fmtBytes, fmtDate, ProjectPicker, Section, useAction } from '../components/common';
+import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, useAction } from '../components/common';
+import { EmptyState, PageHeader } from '../components/ui';
 import { formatInZone } from '../../shared/defaults';
 import { buildReleaseText, buildShortCaptions } from '../../shared/release-text';
 import { hookLine } from '../../shared/shorts';
@@ -127,9 +128,9 @@ export function Releases({ projectId, setProjectId, open }: ScreenProps) {
 
   return (
     <div className="screen">
-      <h1>Releases</h1>
-      <ProjectPicker projectId={projectId} setProjectId={setProjectId} />
+      <PageHeader title="Release" subtitle="Title, description and hashtags, the final check, and your Shorts captions." />
       <ErrorBanner error={error} onClose={() => setError(null)} />
+      {!projectId && <EmptyState title="Choose a song">Pick a project in the bar above to prepare its release.</EmptyState>}
       {p && detail && (
         <>
           <ReleaseText project={p} cues={detail.cues} tracklist={mix?.tracklist ?? ''} />

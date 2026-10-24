@@ -226,9 +226,35 @@ export interface GenerationPreview {
   limitPer24h: number;
 }
 
+/** What a project already has, so the dashboard can show the next step. */
+export interface ProjectCard {
+  project: Project;
+  hasLyrics: boolean;
+  hasAudio: boolean;
+  hasPicture: boolean;
+  cueCount: number;
+  exports: number;
+  shorts: number;
+  isMix: boolean;
+  /** Where the project is on its way to release. */
+  nextStep: 'lyrics' | 'audio' | 'timing' | 'export' | 'release' | 'done';
+}
+
+export interface AppTools {
+  version: string;
+  ffmpeg: ToolStatus;
+  ffprobePath: string;
+  whisper: { found: boolean; path: string | null };
+  speechModel: { found: boolean; name: string | null };
+  upscaler: boolean;
+  dataDir: string;
+  libraryDir: string;
+}
+
 export interface DashboardSummary {
   projectCount: number;
   recentProjects: Project[];
+  cards: ProjectCard[];
   attentionJobs: Job[];
   ffmpeg: ToolStatus;
   providers: ProviderInfo[];

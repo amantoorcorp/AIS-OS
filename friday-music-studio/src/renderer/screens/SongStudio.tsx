@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ScreenProps } from '../App';
-import { Badge, ErrorBanner, fmtBytes, fmtDate, JobBadge, ProjectPicker, Section, SourceBadge, useAction } from '../components/common';
+import { Badge, ErrorBanner, fmtBytes, fmtDate, JobBadge, Section, SourceBadge, useAction } from '../components/common';
+import { EmptyState, PageHeader } from '../components/ui';
+import { notifyProjectsChanged, useDirtyGuard } from '../guard';
 import type { GenerationPreview, ProjectDetail, ProviderInfo } from '../../shared/types';
 
 export function SongStudio({ projectId, setProjectId, open }: ScreenProps) {
@@ -29,6 +31,7 @@ export function SongStudio({ projectId, setProjectId, open }: ScreenProps) {
 
   const p = detail?.project;
   const dirty = !!p && (form.title !== p.title || form.artist !== p.artist || form.lyrics !== p.lyrics || form.stylePrompt !== p.stylePrompt || form.rightsNotes !== p.rightsNotes);
+  useDirtyGuard('song-form', dirty);
 
   const save = () =>
     run(async () => {
@@ -44,9 +47,9 @@ export function SongStudio({ projectId, setProjectId, open }: ScreenProps) {
 
   return (
     <div className="screen">
-      <h1>Song Studio</h1>
-      <ProjectPicker projectId={projectId} setProjectId={setProjectId} allowCreate />
+      <PageHeader title="Song" subtitle="The title, lyrics and audio of one song." />
       <ErrorBanner error={error} onClose={() => setError(null)} />
+      {!projectId && <EmptyState title="Choose a song">Pick a project in the bar above, or start a new one with + New project.</EmptyState>}
       {p && (
         <>
           <Section
@@ -200,6 +203,24 @@ export function SongStudio({ projectId, setProjectId, open }: ScreenProps) {
             </div>
           </div>
         </div>
+      )}
+      {p && (
+        <Section title="Remove this project">
+          <p className="muted small-text">Hides the project from the app. Your song, pictures and exported videos stay on disk in the app folder and in your Library folder; nothing is deleted.</p>
+          <button
+            className="danger"
+            onClick={() => {
+              if (!window.confirm(`Remove "${p.title}" from the app? Its files stay on disk.`)) return;
+              void run(async () => {
+                await api.archiveProject(p.id);
+                notifyProjectsChanged();
+                setProjectId(null);
+              });
+            }}
+          >
+            Remove project…
+          </button>
+        </Section>
       )}
     </div>
   );

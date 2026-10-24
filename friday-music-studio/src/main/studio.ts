@@ -12,7 +12,9 @@ import type {
   Asset,
   AssetKind,
   AutoTimeResponse,
+  AppTools,
   DashboardSummary,
+  ProjectCard,
   GenerationPreview,
   Job,
   LyricCue,
@@ -34,7 +36,7 @@ import { autoTimeFromEmbedded, autoTimeLines } from './autotime';
 import { readEmbeddedLyrics } from './embedded';
 import { matchEmbedded } from '../shared/embedded';
 import { findModel, findWhisperCli, openEars } from './transcribe';
-import { needsUpscale, upscalePicture } from './upscale';
+import { needsUpscale, upscalePicture, upscalerInstalled } from './upscale';
 import { clampShort, cuesForWindow, SHORT_HEIGHT, SHORT_WIDTH, type ShortSpec } from '../shared/shorts';
 import { audioPeaks } from './peaks';
 import { CONVERT_IMAGE, convertToPng, DIRECT_IMAGE } from './images';
@@ -819,6 +821,22 @@ export class StudioService {
     return { dir: root, videos };
   }
 
+  /** Everything the app needs from this computer, so Settings can show what is ready and what is missing. */
+  async appTools(version: string): Promise<AppTools> {
+    const whisper = await findWhisperCli();
+    const model = await findModel(path.join(this.dataDir, 'models'));
+    return {
+      version,
+      ffmpeg: await this.checkTools(),
+      ffprobePath: this.ffprobePath(),
+      whisper: { found: !!whisper, path: whisper },
+      speechModel: { found: !!model, name: model ? path.basename(model) : null },
+      upscaler: await upscalerInstalled(this.dataDir),
+      dataDir: this.dataDir,
+      libraryDir: this.libraryDir(),
+    };
+  }
+
   // ---------- settings & dashboard ----------
 
   updateSettings(patch: Partial<Settings>) {
@@ -829,8 +847,22 @@ export class StudioService {
 
   async dashboard(): Promise<DashboardSummary> {
     const projects = this.store.listProjects();
+    const cards: ProjectCard[] = [];
+    for (const p of projects) {
+      const assets = this.store.listAssets(p.id);
+      const renders = this.store.listRenders(p.id);
+      const cueCount = this.store.listCues(p.id).length;
+      const hasAudio = !!p.chosenAudioAssetId;
+      const hasLyrics = p.lyrics.trim().length > 0;
+      const shorts = renders.filter((r) => (r.probe?.height ?? 0) > (r.probe?.width ?? 0)).length;
+      const exports = renders.length - shorts;
+      // A song that already has a video is ready to release even if its lyrics were typed elsewhere.
+      const nextStep: ProjectCard['nextStep'] = exports > 0 ? (p.youtubeVideoId ? 'done' : 'release') : !hasLyrics ? 'lyrics' : !hasAudio ? 'audio' : cueCount === 0 ? 'timing' : 'export';
+      cards.push({ project: p, hasLyrics, hasAudio, hasPicture: assets.some((a) => a.kind === 'image' && a.id === p.backgroundAssetId), cueCount, exports, shorts, isMix: await this.mixInfo(p.id).then((m) => !!m), nextStep });
+    }
     return {
       projectCount: projects.length,
+      cards,
       recentProjects: projects.slice(0, 5),
       attentionJobs: this.store.jobsNeedingAttention(),
       ffmpeg: await this.checkTools(),

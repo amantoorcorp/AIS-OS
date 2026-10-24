@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import type { ScreenProps } from '../App';
 import { Badge, ErrorBanner, Section, useAction } from '../components/common';
+import { PageHeader } from '../components/ui';
+import { notifyProjectsChanged } from '../guard';
 import { VideoStudio } from './VideoStudio';
 import { BACKGROUND_PRESETS } from '../../shared/defaults';
 import { MIX_MAX_SONGS, planWithAnalysis, tracklist } from '../../shared/mix';
@@ -97,8 +99,7 @@ export function Mixes({ open }: ScreenProps) {
 
   return (
     <div className="screen wide">
-      <h1>Mixes</h1>
-      <p className="muted">Blend several of your songs into one long video: choose the songs, let the app blend them, pick a picture, then style and export on this same page.</p>
+      <PageHeader title="Mixes" subtitle="Blend several songs into one long video: choose the songs, let the app blend them, pick a picture, then style and export on this same page." />
       <ErrorBanner error={error ?? analysing.error} onClose={() => (setError(null), analysing.setError(null))} />
 
       <Section title="1 · Pick the songs, in order">
@@ -223,6 +224,7 @@ export function Mixes({ open }: ScreenProps) {
               run(async () => {
                 const pic = picture.type === 'upload' ? { type: 'upload' as const, token: picture.token } : picture;
                 setMade(await api.createMix(title.trim(), chosen, crossfade * 1000, auto, matchTempo, pic));
+                notifyProjectsChanged();
               })
             }
           >

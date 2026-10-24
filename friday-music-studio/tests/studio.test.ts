@@ -114,6 +114,22 @@ describe('Phase 1 pipeline', () => {
     expect(() => studio.prepareRender(p.id)).toThrow(/timing error/);
   });
 
+  it('dashboard cards tell each project what to do next', async () => {
+    const p = studio.createProject('Card Song', '');
+    const card = async () => (await studio.dashboard()).cards.find((c) => c.project.id === p.id)!;
+    expect((await card()).nextStep).toBe('lyrics');
+    studio.updateProject(p.id, { lyrics: 'one line\nanother line' });
+    expect((await card()).nextStep).toBe('audio');
+    await studio.importAsset(p.id, 'audio', path.join(fixtures, 'song.mp3'));
+    expect((await card()).nextStep).toBe('timing');
+    studio.saveCues(p.id, [{ id: 'a5a5a5a5-5555-4555-8555-555555555555', startMs: 300, endMs: 2000, text: 'one line' }]);
+    expect((await card()).nextStep).toBe('export');
+    await renderProject(p.id);
+    expect((await card()).nextStep).toBe('release');
+    const tools = await studio.appTools('9.9.9');
+    expect(tools.version).toBe('9.9.9');
+  });
+
   it('cancels a render and leaves no partial file', async () => {
     const p = studio.createProject('Cancel me', '');
     await studio.importAsset(p.id, 'audio', path.join(fixtures, 'song.mp3'));

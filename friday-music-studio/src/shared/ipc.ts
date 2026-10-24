@@ -105,6 +105,8 @@ export const channels = {
   'settings:pickBinary': z.strictObject({ which: z.enum(['ffmpeg', 'ffprobe']) }),
   'settings:resetBinary': z.strictObject({ which: z.enum(['ffmpeg', 'ffprobe']) }),
   'settings:checkTools': z.undefined(),
+  'app:tools': z.undefined(),
+  'app:openData': z.undefined(),
   'mix:analyze': z.strictObject({ projectIds: z.array(id).min(1).max(40) }),
   'mix:pickPicture': z.undefined(),
   'mix:create': z.strictObject({

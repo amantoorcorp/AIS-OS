@@ -177,3 +177,6 @@ Open **Mixes** in the left menu. Everything happens on this one page:
 6. **Style and export** appears right below, as Video Studio for the new mix: look, fonts, logo, lyric timing, 1080p or 4K export.
 
 A mix that includes placeholder (mock) audio stays marked mock and cannot pass release review. The Library folder gets a `tracklist.txt`, and **Releases > Release text** adds the tracklist as chapters above the lyrics.
+
+## Layout
+The sidebar is grouped: Home, Create (Song, Video, Shorts, Mixes), Publish (Release), System (Connections, Settings). Pick the project once in the top bar. Home shows each project's next step. Video Studio uses tabs: Lyrics & timing, Look, Export. See `docs/UI-AUDIT.md`.

@@ -3,7 +3,9 @@ import { api, assetUrl, renderUrl } from '../api';
 import type { ScreenProps } from '../App';
 import { BrandingEditor } from '../components/BrandingEditor';
 import { LyricPreview } from '../components/LyricPreview';
-import { Badge, ErrorBanner, fmtBytes, fmtDate, ProjectPicker, Section, SourceBadge, useAction } from '../components/common';
+import { EmptyState, PageHeader, Tabs } from '../components/ui';
+import { useDirtyGuard } from '../guard';
+import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, SourceBadge, useAction } from '../components/common';
 import { activeCue, cuesFromLyrics, distributeEvenly, shiftCues, formatMs, parseTime, validateCues } from '../../shared/cues';
 import { BACKGROUND_PRESETS, skyLyricBranding } from '../../shared/defaults';
 import type { Branding, LyricCue, ProjectDetail, RenderProgressEvent } from '../../shared/types';
@@ -18,6 +20,23 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
   const [playing, setPlaying] = useState(false);
   const [tapIndex, setTapIndex] = useState<number | null>(null);
   const [timing, setTiming] = useState(false);
+  const [tab, setTab] = useState<'lyrics' | 'look' | 'export'>(() => {
+    try {
+      const t = localStorage.getItem('fms.video.tab');
+      if (t === 'lyrics' || t === 'look' || t === 'export') return t;
+    } catch {
+      /* default below */
+    }
+    return embedded ? 'look' : 'lyrics';
+  });
+  const changeTab = (t: 'lyrics' | 'look' | 'export') => {
+    setTab(t);
+    try {
+      localStorage.setItem('fms.video.tab', t);
+    } catch {
+      /* remembering is a convenience only */
+    }
+  };
   const [quality, setQuality] = useState<'1080p' | '4k'>('1080p');
   const [libraryDir, setLibraryDir] = useState<string | null>(null);
   useEffect(() => {
@@ -67,6 +86,7 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
   const background = detail?.assets.find((a) => a.id === project?.backgroundAssetId) ?? null;
   const durationMs = audio?.durationSec ? Math.round(audio.durationSec * 1000) : null;
   const dirty = JSON.stringify(cues) !== savedCues;
+  useDirtyGuard(embedded ? 'video-embedded' : 'video-cues', dirty);
   const issues = useMemo(() => validateCues(cues, durationMs), [cues, durationMs]);
   const errorCount = issues.filter((i) => i.level === 'error').length;
   const current = activeCue(cues, nowMs);
@@ -143,9 +163,9 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
   if (!project)
     return (
       <div className="screen">
-        <h1>Video Studio</h1>
-        <ProjectPicker projectId={projectId} setProjectId={setProjectId} />
+        <PageHeader title="Video" subtitle="Time the lyrics, choose the look, and export a 1080p or 4K video." />
         <ErrorBanner error={error} onClose={() => setError(null)} />
+        {!projectId && <EmptyState title="Choose a project">Pick a song in the bar above, or create one with + New project.</EmptyState>}
       </div>
     );
 
@@ -155,8 +175,7 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
 
   return (
     <div className={embedded ? 'embedded-studio' : 'screen wide'}>
-      {!embedded && <h1>Video Studio</h1>}
-      {!embedded && <ProjectPicker projectId={projectId} setProjectId={setProjectId} />}
+      {!embedded && <PageHeader title="Video" subtitle="Time the lyrics, choose the look, and export a 1080p or 4K video." />}
       <ErrorBanner error={error} onClose={() => setError(null)} />
 
       <div className="video-layout">
@@ -198,152 +217,20 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
             />
           )}
           <p className="muted small-text">Keys: Space play/pause · ←/→ seek 2s · T tap-sync next line · Y end current line</p>
-
-          <Section title="Media">
-            <div className="grid2">
-              <label className="field">
-                <span>Audio</span>
-                <select
-                  value={project.chosenAudioAssetId ?? ''}
-                  onChange={(e) => run(async () => { await api.updateProject(project.id, { chosenAudioAssetId: e.target.value || null }); await load(); })}
-                >
-                  <option value="">None</option>
-                  {audioAssets.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.source === 'mock_provider' ? '[MOCK] ' : ''}
-                      {a.originalName}
-                    </option>
-                  ))}
-                </select>
-                {audio && <SourceBadge asset={audio} />}
-              </label>
-              <label className="field">
-                <span>Background</span>
-                <select
-                  value={project.backgroundAssetId ?? ''}
-                  onChange={(e) => run(async () => { await api.updateProject(project.id, { backgroundAssetId: e.target.value || null }); await load(); })}
-                >
-                  <option value="">Solid colour</option>
-                  {bgAssets.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.kind}: {a.originalName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="row">
-              <button onClick={() => run(async () => { await api.importAsset(project.id, 'audio'); await load(); })}>Import audio…</button>
-              <button onClick={() => run(async () => { await api.importAsset(project.id, 'image'); await load(); })}>Import image…</button>
-              <button onClick={() => run(async () => { await api.importAsset(project.id, 'video'); await load(); })}>Import video…</button>
-            </div>
-          </Section>
-
-          <Section title="Look">
-            <div className="row wrap">
-              <button
-                className="primary"
-                onClick={() =>
-                  run(async () => {
-                    if (!project.backgroundAssetId) await api.importPreset(project.id, 'sunset');
-                    await api.updateProject(project.id, { branding: skyLyricBranding(project.branding) });
-                    await load();
-                  })
-                }
-              >
-                Apply Sky Lyric style
-              </button>
-              <span className="muted small-text">Brush capitals, still picture, logo bottom right.</span>
-            </div>
-            <div className="presets">
-              {BACKGROUND_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  className="preset"
-                  title={p.label}
-                  onClick={() => run(async () => { await api.importPreset(project.id, p.id); await load(); })}
-                >
-                  <img src={`./backgrounds/${p.file}`} alt="" />
-                  <span>{p.label}</span>
-                </button>
-              ))}
-            </div>
-          </Section>
-
-          <Section title="Branding">
-            <BrandingEditor
-              value={project.branding}
-              onSave={saveBranding}
-              logoName={detail!.assets.find((a) => a.id === project.branding.logoAssetId)?.originalName ?? null}
-              onImportLogo={() => run(async () => { await api.importLogo(project.id); await load(); })}
-            />
-          </Section>
-
-          <Section title={`Export MP4 (${quality === '4k' ? '3840×2160' : '1920×1080'})`}>
-            {audio?.source === 'mock_provider' && <div className="banner mock">This project uses MOCK audio. Exports are for testing only and cannot pass release review.</div>}
-            <div className="row">
-              <label className="muted small-text">
-                Quality{' '}
-                <select value={quality} disabled={rendering} onChange={(e) => setQuality(e.target.value as '1080p' | '4k')}>
-                  <option value="1080p">1080p (1920×1080, fast)</option>
-                  <option value="4k">4K (3840×2160, slower, bigger file)</option>
-                </select>
-              </label>
-              <button
-                className="primary"
-                disabled={busy || rendering || !audio || dirty || errorCount > 0}
-                title={dirty ? 'Save cues first' : errorCount ? 'Fix timing errors first' : undefined}
-                onClick={() => run(async () => { const r = await api.startRender(project.id, quality); setRender({ jobId: r.jobId, projectId: project.id, status: 'running', progress: 0, error: null }); })}
-              >
-                Export MP4
-              </button>
-              {rendering && <button onClick={() => run(() => api.cancelRender(render!.jobId))}>Cancel</button>}
-              {dirty && <span className="muted">Save cues before exporting.</span>}
-            </div>
-            {render && (
-              <div className="progress-wrap">
-                <div className="progress">
-                  <div style={{ width: `${Math.round(render.progress * 100)}%` }} />
-                </div>
-                <span>
-                  {render.status === 'running' && `Rendering ${Math.round(render.progress * 100)}%`}
-                  {render.status === 'succeeded' && `Done. Output verified (${quality === '4k' ? '3840×2160' : '1920×1080'} H.264 + AAC, duration matches).`}
-                  {render.status === 'cancelled' && 'Cancelled. Partial file removed.'}
-                  {render.status === 'failed' && 'Failed.'}
-                </span>
-                {render.error && <pre className="exact">{render.error}</pre>}
-              </div>
-            )}
-            <div className="row wrap">
-              <span className="muted small-text">All finished videos, lyrics, subtitles, audio and pictures are saved in: <code>{libraryDir ?? '…'}</code></span>
-              <button className="small" onClick={() => run(() => api.openLibrary())}>Open folder</button>
-              <button className="small" onClick={() => run(async () => { const l = await api.pickLibrary(); if (l) setLibraryDir(l.dir); })}>Change folder…</button>
-            </div>
-            <ul className="list">
-              {detail!.renders.map((r) => (
-                <li key={r.id}>
-                  {r.verified ? <Badge tone="ok">verified</Badge> : <Badge tone="bad">unverified</Badge>} {r.fileName}
-                  <span className="muted"> {fmtBytes(r.sizeBytes)} · {r.probe?.width}×{r.probe?.height} · {r.probe?.durationSec.toFixed(1)}s · {fmtDate(r.createdAt)}</span>
-                  {r.probe?.check && (
-                    <span title={r.probe.check.note}>
-                      {' '}
-                      <Badge tone={r.probe.check.verdict === 'warning' ? 'warn' : r.probe.check.verdict === 'not_measured' ? 'muted' : 'ok'}>
-                        {r.probe.check.psnrDb != null ? `colour ${r.probe.check.verdict} · ${r.probe.check.psnrDb} dB` : 'colour not measured'}
-                      </Badge>
-                    </span>
-                  )}
-                  <span className="row">
-                    <button className="small" onClick={() => run(() => api.saveRenderCopy(r.id))}>Save copy…</button>
-                    <button className="small" onClick={() => run(() => api.revealRender(r.id))}>Show file</button>
-                    <button className="small" onClick={() => open('releases', project.id)}>Final review</button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {detail!.renders[0] && <video className="render-preview" controls src={renderUrl(detail!.renders[0].id)} />}
-          </Section>
         </div>
 
+        <div className="side-panel">
+          <Tabs
+            tabs={[
+              { id: 'lyrics', label: 'Lyrics & timing', mark: dirty ? '●' : undefined },
+              { id: 'look', label: 'Look' },
+              { id: 'export', label: 'Export' },
+            ]}
+            value={tab}
+            onChange={changeTab}
+          />
+          {tab === 'lyrics' && (
+            <>
         <Section
           title={`Lyric cues (${cues.length})`}
           actions={
@@ -429,9 +316,14 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
               </div>
             </div>
           )}
-          {issues.length > 0 && (
-            <div className={errorCount ? 'banner error' : 'banner warn'}>
-              {errorCount} error(s), {issues.length - errorCount} warning(s). Export is blocked until errors are fixed.
+          {errorCount > 0 && (
+            <div className="banner error">
+              {errorCount} timing error{errorCount === 1 ? '' : 's'}. Export is blocked until they are fixed (red messages on the lines below).
+            </div>
+          )}
+          {errorCount === 0 && issues.length > 0 && (
+            <div className="banner warn">
+              {issues.length} warning{issues.length === 1 ? '' : 's'}, for example long lines that will be drawn a little smaller. You can still export.
             </div>
           )}
           <div className="cue-table">
@@ -482,6 +374,160 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
             })}
           </div>
         </Section>
+            </>
+          )}
+          {tab === 'look' && (
+            <>
+          <Section title="Media">
+            <div className="grid2">
+              <label className="field">
+                <span>Audio</span>
+                <select
+                  value={project.chosenAudioAssetId ?? ''}
+                  onChange={(e) => run(async () => { await api.updateProject(project.id, { chosenAudioAssetId: e.target.value || null }); await load(); })}
+                >
+                  <option value="">None</option>
+                  {audioAssets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.source === 'mock_provider' ? '[MOCK] ' : ''}
+                      {a.originalName}
+                    </option>
+                  ))}
+                </select>
+                {audio && <SourceBadge asset={audio} />}
+              </label>
+              <label className="field">
+                <span>Background</span>
+                <select
+                  value={project.backgroundAssetId ?? ''}
+                  onChange={(e) => run(async () => { await api.updateProject(project.id, { backgroundAssetId: e.target.value || null }); await load(); })}
+                >
+                  <option value="">Solid colour</option>
+                  {bgAssets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.kind}: {a.originalName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="row">
+              <button onClick={() => run(async () => { await api.importAsset(project.id, 'audio'); await load(); })}>Import audio…</button>
+              <button onClick={() => run(async () => { await api.importAsset(project.id, 'image'); await load(); })}>Import image…</button>
+              <button onClick={() => run(async () => { await api.importAsset(project.id, 'video'); await load(); })}>Import video…</button>
+            </div>
+          </Section>
+
+          <Section title="Look">
+            <div className="row wrap">
+              <button
+                className="primary"
+                onClick={() =>
+                  run(async () => {
+                    if (!project.backgroundAssetId) await api.importPreset(project.id, 'sunset');
+                    await api.updateProject(project.id, { branding: skyLyricBranding(project.branding) });
+                    await load();
+                  })
+                }
+              >
+                Apply Sky Lyric style
+              </button>
+              <span className="muted small-text">Brush capitals, still picture, logo bottom right.</span>
+            </div>
+            <div className="presets">
+              {BACKGROUND_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  className="preset"
+                  title={p.label}
+                  onClick={() => run(async () => { await api.importPreset(project.id, p.id); await load(); })}
+                >
+                  <img src={`./backgrounds/${p.file}`} alt="" />
+                  <span>{p.label}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Branding">
+            <BrandingEditor
+              value={project.branding}
+              onSave={saveBranding}
+              logoName={detail!.assets.find((a) => a.id === project.branding.logoAssetId)?.originalName ?? null}
+              onImportLogo={() => run(async () => { await api.importLogo(project.id); await load(); })}
+            />
+          </Section>
+
+            </>
+          )}
+          {tab === 'export' && (
+            <>
+          <Section title={`Export MP4 (${quality === '4k' ? '3840×2160' : '1920×1080'})`}>
+            {audio?.source === 'mock_provider' && <div className="banner mock">This project uses MOCK audio. Exports are for testing only and cannot pass release review.</div>}
+            <div className="row">
+              <label className="muted small-text">
+                Quality{' '}
+                <select value={quality} disabled={rendering} onChange={(e) => setQuality(e.target.value as '1080p' | '4k')}>
+                  <option value="1080p">1080p (1920×1080, fast)</option>
+                  <option value="4k">4K (3840×2160, slower, bigger file)</option>
+                </select>
+              </label>
+              <button
+                className="primary"
+                disabled={busy || rendering || !audio || dirty || errorCount > 0}
+                title={dirty ? 'Save cues first' : errorCount ? 'Fix timing errors first' : undefined}
+                onClick={() => run(async () => { const r = await api.startRender(project.id, quality); setRender({ jobId: r.jobId, projectId: project.id, status: 'running', progress: 0, error: null }); })}
+              >
+                Export MP4
+              </button>
+              {rendering && <button onClick={() => run(() => api.cancelRender(render!.jobId))}>Cancel</button>}
+              {dirty && <span className="muted">Save cues before exporting.</span>}
+            </div>
+            {render && (
+              <div className="progress-wrap">
+                <div className="progress">
+                  <div style={{ width: `${Math.round(render.progress * 100)}%` }} />
+                </div>
+                <span>
+                  {render.status === 'running' && `Rendering ${Math.round(render.progress * 100)}%`}
+                  {render.status === 'succeeded' && `Done. Output verified (${quality === '4k' ? '3840×2160' : '1920×1080'} H.264 + AAC, duration matches).`}
+                  {render.status === 'cancelled' && 'Cancelled. Partial file removed.'}
+                  {render.status === 'failed' && 'Failed.'}
+                </span>
+                {render.error && <pre className="exact">{render.error}</pre>}
+              </div>
+            )}
+            <div className="row wrap">
+              <span className="muted small-text">All finished videos, lyrics, subtitles, audio and pictures are saved in: <code>{libraryDir ?? '…'}</code></span>
+              <button className="small" onClick={() => run(() => api.openLibrary())}>Open folder</button>
+              <button className="small" onClick={() => run(async () => { const l = await api.pickLibrary(); if (l) setLibraryDir(l.dir); })}>Change folder…</button>
+            </div>
+            <ul className="list">
+              {detail!.renders.map((r) => (
+                <li key={r.id}>
+                  {r.verified ? <Badge tone="ok">verified</Badge> : <Badge tone="bad">unverified</Badge>} {r.fileName}
+                  <span className="muted"> {fmtBytes(r.sizeBytes)} · {r.probe?.width}×{r.probe?.height} · {r.probe?.durationSec.toFixed(1)}s · {fmtDate(r.createdAt)}</span>
+                  {r.probe?.check && (
+                    <span title={r.probe.check.note}>
+                      {' '}
+                      <Badge tone={r.probe.check.verdict === 'warning' ? 'warn' : r.probe.check.verdict === 'not_measured' ? 'muted' : 'ok'}>
+                        {r.probe.check.psnrDb != null ? `colour ${r.probe.check.verdict} · ${r.probe.check.psnrDb} dB` : 'colour not measured'}
+                      </Badge>
+                    </span>
+                  )}
+                  <span className="row">
+                    <button className="small" onClick={() => run(() => api.saveRenderCopy(r.id))}>Save copy…</button>
+                    <button className="small" onClick={() => run(() => api.revealRender(r.id))}>Show file</button>
+                    <button className="small" onClick={() => open('releases', project.id)}>Final review</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {detail!.renders[0] && <video className="render-preview" controls src={renderUrl(detail!.renders[0].id)} />}
+          </Section>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

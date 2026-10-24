@@ -3,6 +3,7 @@ import type { FridayApi } from '../preload/preload';
 import type { MixInfo, SongAnalysis } from '../shared/mix';
 import type { IpcResult } from '../shared/ipc';
 import type {
+  AppTools,
   Approval,
   Asset,
   AutoTimeResponse,
@@ -61,6 +62,8 @@ export const api = {
   pickBinary: (which: 'ffmpeg' | 'ffprobe') => u<Settings>(b().pickBinary(which)),
   resetBinary: (which: 'ffmpeg' | 'ffprobe') => u<Settings>(b().resetBinary(which)),
   checkTools: () => u<ToolStatus>(b().checkTools()),
+  appTools: () => u<AppTools>(b().appTools()),
+  openDataFolder: () => u<boolean>(b().openDataFolder()),
   analyzeMix: (projectIds: string[]) => u<(SongAnalysis & { projectId: string; title: string })[]>(b().analyzeMix(projectIds)),
   pickMixPicture: () => u<{ token: string; name: string } | null>(b().pickMixPicture()),
   createMix: (title: string, projectIds: string[], crossfadeMs: number, auto: boolean, matchTempo: boolean, picture: { type: 'first' } | { type: 'preset'; id: string } | { type: 'upload'; token: string }) =>

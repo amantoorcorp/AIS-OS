@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, assetUrl, renderUrl } from '../api';
 import type { ScreenProps } from '../App';
 import { LyricPreview } from '../components/LyricPreview';
-import { Badge, ErrorBanner, fmtBytes, fmtDate, ProjectPicker, Section, useAction } from '../components/common';
+import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, useAction } from '../components/common';
+import { EmptyState, PageHeader } from '../components/ui';
 import { activeCue, formatMs } from '../../shared/cues';
 import { clampShort, SHORT_MAX_MS, SHORT_MIN_MS, suggestHookStart, suggestShortParts } from '../../shared/shorts';
 import type { ProjectDetail, RenderProgressEvent } from '../../shared/types';
@@ -281,10 +282,9 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
 
   return (
     <div className="screen">
-      <h1>Shorts</h1>
-      <p className="muted">Make a vertical clip for YouTube Shorts and TikTok: choose the song, the picture, then the part you want.</p>
-      <ProjectPicker projectId={projectId} setProjectId={setProjectId} />
+      <PageHeader title="Shorts" subtitle="A vertical clip for YouTube Shorts and TikTok: choose the song, the picture, then the part you want." />
       <ErrorBanner error={error} onClose={() => setError(null)} />
+      {!projectId && <EmptyState title="Choose a song">Pick a project in the bar above to cut a Short from it.</EmptyState>}
       {project && detail && !audio && (
         <p className="muted">
           This project has no song yet. <button className="link" onClick={() => open('video', project.id)}>Import audio in Video Studio</button>
