@@ -34,7 +34,7 @@ export function clampShort(spec: ShortSpec, audioMs: number): ShortSpec {
   const unit = (v: number, d: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
   return {
     startMs: start,
-    lengthMs: Math.min(length, Math.max(1, audioMs - start)),
+    lengthMs: Math.round(Math.min(length, Math.max(1, audioMs - start))),
     focusX: unit(spec.focusX, 0.5),
     focusY: unit(spec.focusY, 0.5),
     zoom: Number.isFinite(spec.zoom) ? Math.min(3, Math.max(1, spec.zoom)) : 1,

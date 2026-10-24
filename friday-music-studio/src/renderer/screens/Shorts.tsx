@@ -266,7 +266,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
     if (!peaks || !audio || picked.current === audio.id) return;
     picked.current = audio.id;
     const best = suggestShortParts({ cues, peaks, durationMs, lengthMs: 30_000 })[0];
-    if (best) setRange({ startMs: best.startMs, lengthMs: best.lengthMs });
+    if (best) setRange({ startMs: Math.round(best.startMs), lengthMs: Math.round(best.lengthMs) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peaks, audio?.id]);
   const useAndListen = (r: Range) => {
@@ -382,7 +382,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                         <span>{mmss(s.startMs)} to {mmss(s.startMs + s.lengthMs)} ({Math.round(s.lengthMs / 1000)}s)</span>
                         <small className="muted">{s.why}</small>
                         <div className="row">
-                          <button className="small" onClick={() => setRange({ startMs: s.startMs, lengthMs: s.lengthMs })}>Use this</button>
+                          <button className="small" onClick={() => setRange({ startMs: Math.round(s.startMs), lengthMs: Math.round(s.lengthMs) })}>Use this</button>
                           <button className="small" onClick={() => useAndListen({ startMs: s.startMs, lengthMs: s.lengthMs })}>Use and listen</button>
                         </div>
                       </div>
@@ -447,8 +447,8 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                 onClick={() =>
                   run(async () => {
                     const r = await api.startRender(project.id, quality, {
-                      startMs: range.startMs,
-                      lengthMs: range.lengthMs,
+                      startMs: Math.round(range.startMs),
+                      lengthMs: Math.round(range.lengthMs),
                       focusX: focus.x,
                       focusY: focus.y,
                       zoom,
