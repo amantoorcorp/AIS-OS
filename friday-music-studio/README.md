@@ -154,7 +154,7 @@ Twelve original, procedurally generated backgrounds ship with the app (no third-
 Open **Shorts** in the left menu. Five steps on one page:
 
 1. **The song:** the project's audio.
-2. **The picture (thumbnail):** pick one of the project's pictures or choose a new one. It can differ from the video's background.
+2. **The picture (thumbnail):** pick one of the project's pictures, upload one, drag a picture onto the box, or paste one with Cmd+V. PNG, JPG, WebP, HEIC (iPhone), GIF, BMP and TIFF work; the last four are converted to PNG. It can differ from the video's background.
 3. **The part of the song:** a waveform of the whole song. Drag the left or right edge to set the start or end, drag the middle to slide the part, click the waveform to listen from there, or press **Pick the chorus**. 5 seconds to 3 minutes (15 to 60 works best). Thin lines show where lyrics start.
 4. **Frame it:** a phone-shaped preview. Drag the picture to choose what shows, zoom in to keep a face, or show the whole picture with a blurred copy above and below.
 5. **Make the Short:** 1080x1920, or 2160x3840 at 4K. Lyrics in the chosen part are re-timed to start at 0:00, the sound fades in and out, and lyric size and wrapping are set for a narrow screen. Keep text out of the bottom 20%.

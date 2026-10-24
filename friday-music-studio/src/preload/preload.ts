@@ -28,6 +28,7 @@ const api = {
   updateProject: (projectId: string, patch: Patch) => call('projects:update', { projectId, patch }),
   archiveProject: (projectId: string) => call('projects:archive', { projectId }),
   importAsset: (projectId: string, kind: 'audio' | 'image' | 'video') => call('assets:import', { projectId, kind }),
+  importPicture: (projectId: string, name: string, data: Uint8Array) => call('assets:importPicture', { projectId, name, data }),
   importLogo: (projectId: string) => call('assets:importLogo', { projectId }),
   importPreset: (projectId: string, presetId: string) => call('assets:importPreset', { projectId, presetId }),
   autoTimeCues: (projectId: string, estimateMissing: boolean) => call('cues:autoTime', { projectId, estimateMissing }),

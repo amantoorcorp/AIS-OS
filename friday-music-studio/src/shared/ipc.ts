@@ -58,6 +58,7 @@ export const channels = {
   'projects:update': z.strictObject({ projectId: id, patch: ProjectPatchSchema }),
   'projects:archive': z.strictObject({ projectId: id }),
   'assets:import': z.strictObject({ projectId: id, kind: z.enum(['audio', 'image', 'video']) }),
+  'assets:importPicture': z.strictObject({ projectId: id, name: z.string().min(1).max(300), data: z.instanceof(Uint8Array) }),
   'assets:importLogo': z.strictObject({ projectId: id }),
   'assets:importPreset': z.strictObject({ projectId: id, presetId: z.enum(['sunset', 'dusk', 'golden', 'night', 'coral', 'mountains', 'city', 'ocean', 'palms', 'neon', 'aurora', 'desert']) }),
   'cues:autoTime': z.strictObject({ projectId: id, estimateMissing: z.boolean() }),

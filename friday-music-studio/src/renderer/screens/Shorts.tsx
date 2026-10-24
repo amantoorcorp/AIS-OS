@@ -148,6 +148,33 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
       setPicId(null);
     }
   }, [projectId]);
+  const [pictureNote, setPictureNote] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
+  /** A picture dragged onto the page, or pasted: its bytes go to the app (the renderer never sends file paths). */
+  const addPictureFile = async (file: File) => {
+    if (!project) return;
+    setPictureNote(null);
+    try {
+      const a = await api.importPicture(project.id, file.name || `pasted-${Date.now()}.png`, new Uint8Array(await file.arrayBuffer()));
+      await load();
+      choosePicture(a.id);
+      setPictureNote(`Added ${a.originalName}`);
+    } catch (e) {
+      setPictureNote(e instanceof Error ? e.message : String(e));
+    }
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
+      if (f) {
+        e.preventDefault();
+        void addPictureFile(f);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id]);
   const choosePicture = (id: string) => {
     setPicId(id);
     setFocus({ x: 0.5, y: 0.5 });
@@ -274,6 +301,21 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
           </Section>
 
           <Section title="2 · The picture (thumbnail)">
+            <div
+              className={`dropzone ${dropping ? 'over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDropping(true);
+              }}
+              onDragLeave={() => setDropping(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDropping(false);
+                const f = [...e.dataTransfer.files].find((x) => /\.(png|jpe?g|jfif|webp|heic|heif|avif|gif|bmp|tiff?)$/i.test(x.name) || x.type.startsWith('image/'));
+                if (f) void addPictureFile(f);
+                else setPictureNote('Drop a picture file (PNG, JPG, WebP, HEIC, GIF, BMP or TIFF).');
+              }}
+            >
             <div className="row wrap">
               {pictures.map((p) => (
                 <button key={p.id} className={`pic-choice ${picture?.id === p.id ? 'active' : ''}`} onClick={() => choosePicture(p.id)} title={p.originalName}>
@@ -281,16 +323,25 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                 </button>
               ))}
               <button
-                onClick={() =>
-                  run(async () => {
+                onClick={async () => {
+                  setPictureNote(null);
+                  try {
                     const a = await api.importAsset(project.id, 'image');
                     await load();
-                    if (a) choosePicture(a.id);
-                  })
-                }
+                    if (a) {
+                      choosePicture(a.id);
+                      setPictureNote(`Added ${a.originalName}`);
+                    }
+                  } catch (e) {
+                    setPictureNote(e instanceof Error ? e.message : String(e));
+                  }
+                }}
               >
                 Upload a picture…
               </button>
+            </div>
+            <p className="muted small-text">Or drag a picture onto this box, or copy a picture and press Cmd+V. PNG, JPG, WebP, HEIC (iPhone), GIF, BMP and TIFF work.</p>
+            {pictureNote && <p className={pictureNote.startsWith('Added') ? 'muted' : 'error-text'}>{pictureNote}</p>}
             </div>
           </Section>
 

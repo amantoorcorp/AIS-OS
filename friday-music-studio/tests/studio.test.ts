@@ -500,4 +500,29 @@ describe('generation approval (mock provider)', () => {
     const audio = d.assets.find((a) => a.id === d.project.chosenAudioAssetId)!;
     expect(Math.abs(audio.durationSec! * 1000 - mix.totalMs)).toBeLessThan(400);
   }, 180_000);
+
+  it('takes pictures in other formats (BMP, GIF, TIFF, iPhone HEIC) and pictures dropped as bytes', async () => {
+    const p = studio.createProject('Formats', '');
+    for (const ext of ['bmp', 'gif', 'tiff']) {
+      const f = path.join(fixtures, `fmt.${ext}`);
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360', '-frames:v', '1', f]);
+      const a = await studio.importAsset(p.id, 'image', f);
+      expect(a.mime, ext).toBe('image/png'); // converted
+      expect(a.originalName).toBe('fmt.png');
+      expect([a.width, a.height]).toEqual([640, 360]);
+    }
+    if (process.platform === 'darwin') {
+      const heic = path.join(fixtures, 'phone.heic');
+      execFileSync('/usr/bin/sips', ['-s', 'format', 'heic', path.join(fixtures, 'bg.png'), '--out', heic], { stdio: 'ignore' });
+      const a = await studio.importAsset(p.id, 'image', heic);
+      expect([a.mime, a.width]).toEqual(['image/png', 1280]);
+    }
+    // A picture dropped on the window arrives as bytes with its file name.
+    const bytes = new Uint8Array(readFileSync(path.join(fixtures, 'bg.png')));
+    const dropped = await studio.importPictureBytes(p.id, 'my pic (1).png', bytes);
+    expect([dropped.kind, dropped.width, dropped.originalName]).toEqual(['image', 1280, 'my pic (1).png']);
+    await expect(studio.importPictureBytes(p.id, 'notes.txt', bytes)).rejects.toThrow(/not a picture/);
+    await expect(studio.importPictureBytes(p.id, 'x.png', new Uint8Array(0))).rejects.toThrow(/empty/);
+    await expect(studio.importPictureBytes(p.id, '../../etc/passwd.png', bytes)).resolves.toMatchObject({ originalName: 'passwd.png' }); // path parts are dropped
+  });
 });

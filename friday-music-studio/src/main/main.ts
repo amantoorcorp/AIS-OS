@@ -238,6 +238,7 @@ function registerHandlers() {
     return studio.importAsset(projectId, kind, res.filePaths[0]);
   });
 
+  handle('assets:importPicture', ({ projectId, name, data }) => studio.importPictureBytes(projectId, name, data));
   handle('assets:importLogo', async ({ projectId }) => {
     studio.requireProject(projectId);
     const res = await dialog.showOpenDialog(mainWindow!, {

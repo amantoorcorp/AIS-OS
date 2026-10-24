@@ -37,18 +37,19 @@ import { findModel, findWhisperCli, openEars } from './transcribe';
 import { needsUpscale, upscalePicture } from './upscale';
 import { clampShort, cuesForWindow, SHORT_HEIGHT, SHORT_WIDTH, type ShortSpec } from '../shared/shorts';
 import { audioPeaks } from './peaks';
+import { CONVERT_IMAGE, convertToPng, DIRECT_IMAGE } from './images';
 import { mixAudio } from './mix';
 import { introOutro, MIX_MAX_SONGS, MIX_MIN_SONGS, mergeMixCues, planWithAnalysis, tracklist, type MixInfo, type MixOptions, type SongAnalysis } from '../shared/mix';
 import { detectBpm } from './tempo';
 
 const EXT: Record<AssetKind, Record<string, string>> = {
   audio: { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.ogg': 'audio/ogg' },
-  image: { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' },
+  image: DIRECT_IMAGE,
   video: { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska' },
 };
 export const IMPORT_EXTENSIONS: Record<AssetKind, string[]> = {
   audio: Object.keys(EXT.audio).map((e) => e.slice(1)),
-  image: Object.keys(EXT.image).map((e) => e.slice(1)),
+  image: [...Object.keys(EXT.image), ...CONVERT_IMAGE].map((e) => e.slice(1)),
   video: Object.keys(EXT.video).map((e) => e.slice(1)),
 };
 const MAX_IMPORT_BYTES = 4 * 1024 ** 3;
@@ -169,7 +170,42 @@ export class StudioService {
   /** Copies a user-chosen file into the project and probes it. srcPath comes from a native dialog, never the renderer. */
   async importAsset(projectId: string, kind: AssetKind, srcPath: string, opts: { asLogo?: boolean } = {}): Promise<Asset> {
     this.requireProject(projectId);
-    const ext = path.extname(srcPath).toLowerCase();
+    const origPath = srcPath;
+    let ext = path.extname(srcPath).toLowerCase();
+    // iPhone HEIC, AVIF, GIF, BMP and TIFF pictures are converted to PNG first.
+    let converted: string | null = null;
+    if (kind === 'image' && CONVERT_IMAGE.includes(ext)) {
+      converted = path.join(os.tmpdir(), `fms-convert-${randomUUID()}.png`);
+      await convertToPng(this.ffmpegPath(), srcPath, converted);
+      srcPath = converted;
+      ext = '.png';
+    }
+    try {
+      return await this.importPrepared(projectId, kind, srcPath, ext, opts, converted ? path.basename(origPath).replace(/\.[^.]+$/, '') + '.png' : path.basename(origPath));
+    } finally {
+      if (converted) await fs.rm(converted, { force: true });
+    }
+  }
+
+  /** Bytes of a picture dropped or pasted into the window (the renderer never sends file paths). */
+  async importPictureBytes(projectId: string, name: string, bytes: Uint8Array, opts: { asLogo?: boolean } = {}): Promise<Asset> {
+    this.requireProject(projectId);
+    if (bytes.byteLength === 0 || bytes.byteLength > 60 * 1024 * 1024) throw new Error('That picture is empty or larger than 60 MB.');
+    const base = path.basename(name).replace(/[^A-Za-z0-9 ._()-]+/g, '_').slice(0, 120) || 'picture.png';
+    const ext = path.extname(base).toLowerCase();
+    if (!DIRECT_IMAGE[ext] && !CONVERT_IMAGE.includes(ext)) throw new Error(`That file type "${ext || 'unknown'}" is not a picture I can use. Use PNG, JPG, WebP, HEIC, GIF, BMP or TIFF.`);
+    const tmp = path.join(os.tmpdir(), `fms-drop-${randomUUID()}`);
+    await fs.mkdir(tmp, { recursive: true });
+    const file = path.join(tmp, base);
+    try {
+      await fs.writeFile(file, bytes);
+      return await this.importAsset(projectId, 'image', file, opts);
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
+  }
+
+  private async importPrepared(projectId: string, kind: AssetKind, srcPath: string, ext: string, opts: { asLogo?: boolean }, originalName: string): Promise<Asset> {
     const mime = EXT[kind][ext];
     if (!mime) throw new Error(`Unsupported ${kind} file type "${ext}".`);
     const stat = await fs.stat(srcPath);
@@ -192,7 +228,7 @@ export class StudioService {
       kind,
       source: 'local_import',
       providerId: null,
-      originalName: path.basename(srcPath),
+      originalName,
       storedPath,
       mime,
       sizeBytes: stat.size,
