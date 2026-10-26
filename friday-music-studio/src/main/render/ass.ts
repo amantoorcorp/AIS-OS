@@ -1,7 +1,7 @@
 // Builds an ASS subtitle script for libass. Layout comes from shared/cues so
 // the export matches the in-app preview.
 
-import { layoutCue, VIDEO_HEIGHT, VIDEO_WIDTH } from '../../shared/cues';
+import { displayGroups, layoutCue, VIDEO_HEIGHT, VIDEO_WIDTH } from '../../shared/cues';
 import type { Branding, LyricCue } from '../../shared/types';
 
 /** ASS has no escaping for override braces or backslashes, so substitute look-alikes. */
@@ -32,11 +32,6 @@ function clampPct(v: number | undefined): number {
 function sanitizeFontName(name: string): string {
   const cleaned = name.replace(/[,\r\n{}\\]/g, '').trim();
   return cleaned.length > 0 ? cleaned : 'Arial';
-}
-
-/** Short fade in/out, never more than a quarter of the cue. */
-function fadeMs(cue: LyricCue): number {
-  return Math.max(0, Math.min(180, Math.floor((cue.endMs - cue.startMs) / 4)));
 }
 
 /** Lyrics laid out for a 1920x1080 video by default, or a vertical Short (1080x1920). */
@@ -92,15 +87,21 @@ export function buildAss(cues: LyricCue[], branding: Branding, durationMs: numbe
   const dy = Math.round(clampPct(branding.lyricOffsetY) * (H / 100));
   const baseY = branding.lyricPosition === 'center' ? H / 2 : H - lowerFromBottom;
   const pos = dx === 0 && dy === 0 ? '' : `\\pos(${(left ? sideMargin : W / 2) + dx},${baseY + dy})`;
-  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
-  for (const cue of sorted) {
-    if (!(cue.endMs > cue.startMs)) continue;
-    const { lines, fontPx } = layoutCue(cue.text, layoutOpts);
+  for (const g of displayGroups(cues, branding.lyricLines === 2)) {
+    const { lines, fontPx } = layoutCue(g.text, layoutOpts);
     if (lines.length === 0) continue;
-    const body = lines.map(sanitizeAssText).join('\\N');
-    events.push(
-      `Dialogue: 1,${assTime(cue.startMs)},${assTime(Math.min(cue.endMs, durationMs))},Lyric,,0,0,0,,{\\fs${fontPx}${pos}\\blur3\\fad(${fadeMs(cue)},${fadeMs(cue)})}${body}`,
-    );
+    const end = Math.min(g.endMs, durationMs);
+    const fade = Math.max(0, Math.min(180, Math.floor((g.endMs - g.startMs) / 4)));
+    const safe = lines.map(sanitizeAssText);
+    const lead = `\\fs${fontPx}${pos}\\blur3`;
+    if (g.revealMs !== undefined && g.revealMs > g.startMs && safe.length > 1 && g.revealMs < end) {
+      // The second line is invisible (but keeps its place) until it is sung, then fades in.
+      const hidden = '{\\alpha&HFF&}';
+      events.push(`Dialogue: 1,${assTime(g.startMs)},${assTime(g.revealMs)},Lyric,,0,0,0,,{${lead}\\fad(${fade},0)}${safe[0]}\\N${hidden}${safe.slice(1).join('\\N')}`);
+      events.push(`Dialogue: 1,${assTime(g.revealMs)},${assTime(end)},Lyric,,0,0,0,,{${lead}\\fad(0,${fade})}${safe[0]}\\N{\\alpha&HFF&\\t(0,200,\\alpha&H00&)}${safe.slice(1).join('\\N')}`);
+    } else {
+      events.push(`Dialogue: 1,${assTime(g.startMs)},${assTime(end)},Lyric,,0,0,0,,{${lead}\\fad(${fade},${fade})}${safe.join('\\N')}`);
+    }
   }
   return [...header, ...events, ''].join('\n');
 }

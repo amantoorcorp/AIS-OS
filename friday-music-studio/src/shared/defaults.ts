@@ -94,6 +94,8 @@ export function cinematicLoraBranding(current: Branding): Branding {
     lyricBold: false,
     lyricPosition: 'center',
     lyricAlign: 'left',
+    lyricLines: 2,
+    logoAssetId: null,
     lyricOffsetX: 0,
     lyricOffsetY: 0,
     letterSpacing: 0,

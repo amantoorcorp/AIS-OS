@@ -6,7 +6,7 @@ import { LyricPreview } from '../components/LyricPreview';
 import { EmptyState, PageHeader, Tabs } from '../components/ui';
 import { useDirtyGuard } from '../guard';
 import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, SourceBadge, useAction } from '../components/common';
-import { activeCue, cuesFromLyrics, distributeEvenly, pairCues, shiftCues, formatMs, parseTime, validateCues } from '../../shared/cues';
+import { activeCue, cuesFromLyrics, displayAt, distributeEvenly, shiftCues, formatMs, parseTime, validateCues } from '../../shared/cues';
 import { BACKGROUND_PRESETS, cinematicLoraBranding, skyLyricBranding } from '../../shared/defaults';
 import type { Branding, LyricCue, ProjectDetail, RenderProgressEvent } from '../../shared/types';
 
@@ -90,6 +90,7 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
   const issues = useMemo(() => validateCues(cues, durationMs), [cues, durationMs]);
   const errorCount = issues.filter((i) => i.level === 'error').length;
   const current = activeCue(cues, nowMs);
+  const shown = displayAt(cues, project?.branding.lyricLines === 2, nowMs);
 
   // Smooth playhead while playing.
   useEffect(() => {
@@ -180,7 +181,7 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
 
       <div className="video-layout">
         <div className="stack">
-          <LyricPreview branding={project.branding} background={background ? { kind: background.kind, id: background.id } : null} cue={current} />
+          <LyricPreview branding={project.branding} background={background ? { kind: background.kind, id: background.id } : null} cue={shown ? { id: 'shown', startMs: shown.startMs, endMs: shown.endMs, text: shown.text } : null} hideFromLine={shown?.hideFromLine} />
           <div className="transport">
             <button onClick={togglePlay} disabled={!audio} className="primary">{playing ? 'Pause' : 'Play'}</button>
             <button
@@ -279,13 +280,6 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
               title="Rough starting point only. The singing will not match; adjust afterwards."
             >
               Spread evenly (rough)
-            </button>
-            <button
-              disabled={cues.length < 2}
-              onClick={() => setCues((cs) => pairCues(cs, newId))}
-              title="Joins neighbouring lines two by two, so each screen shows two lines like a poster. Re-run Auto timing to undo."
-            >
-              Two lines together
             </button>
             <button disabled={!audio || cues.length === 0} className={tapIndex != null ? 'active' : ''} onClick={() => setTapIndex(tapIndex == null ? 0 : null)}>
               {tapIndex != null ? `Tap-sync on (line ${tapIndex + 1})` : 'Tap-sync'}

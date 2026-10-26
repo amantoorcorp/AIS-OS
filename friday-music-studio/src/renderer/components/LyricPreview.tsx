@@ -43,11 +43,14 @@ export function LyricPreview({
   branding,
   background,
   cue,
+  hideFromLine,
   short,
 }: {
   branding: Branding;
   background: { kind: string; id: string } | null;
   cue: LyricCue | null;
+  /** Two-line display: lines from this index on are not sung yet and stay hidden. */
+  hideFromLine?: number;
   /** A vertical 9:16 Short preview: how the picture is framed and where the lyrics sit. */
   short?: ShortFrame;
 }) {
@@ -118,7 +121,7 @@ export function LyricPreview({
           style={{ transform: lyricTransform(branding, short ? 1.7778 : 0.5625), ...(branding.lyricAlign === 'left' ? { left: `calc(${short ? 80 : 120} / ${ref} * 100cqw)`, textAlign: 'left' as const } : {}), fontSize: `calc(${layout.fontPx} / ${ref} * 100cqw)`, fontFamily: `"${branding.fontFamily}", sans-serif`, ...lyricLook(branding, ref), ...lowerStyle }}
         >
           {layout.lines.map((l, i) => (
-            <div key={i}>{l}</div>
+            <div key={i} style={hideFromLine !== undefined && i >= hideFromLine ? { opacity: 0 } : { opacity: 1, transition: 'opacity .2s' }}>{l}</div>
           ))}
         </div>
       )}

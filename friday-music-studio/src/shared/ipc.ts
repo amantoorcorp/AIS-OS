@@ -22,6 +22,7 @@ export const BrandingSchema = z.strictObject({
   backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   lyricPosition: z.enum(['center', 'lower']),
   lyricAlign: z.enum(['center', 'left']).optional(),
+  lyricLines: z.union([z.literal(1), z.literal(2)]).optional(),
   lyricOffsetX: z.number().min(-45).max(45),
   lyricOffsetY: z.number().min(-45).max(45),
   lyricColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),

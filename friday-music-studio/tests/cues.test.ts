@@ -97,13 +97,16 @@ describe('layoutCue fitting', () => {
   });
 });
 
-describe('pairCues', () => {
-  it('joins neighbouring lines two by two and starts a new pair after a long pause', async () => {
-    const { pairCues } = await import('../src/shared/cues');
-    let n = 0;
-    const c = (t: string, a: number, b: number) => ({ id: `id${n++}`, text: t, startMs: a, endMs: b });
-    const out = pairCues([c('a', 0, 1000), c('b', 1100, 2000), c('c', 2100, 3000), c('d', 9000, 10000), c('e', 10100, 11000)], () => `n${n++}`);
-    expect(out.map((x) => x.text)).toEqual(['a\nb', 'c', 'd\ne']);
-    expect(out[0]).toMatchObject({ startMs: 0, endMs: 2000 });
+describe('two lines on screen', () => {
+  it('pairs neighbouring lines, reveals the second when it is sung, and splits after a long pause', async () => {
+    const { displayGroups, displayAt } = await import('../src/shared/cues');
+    const c = (id: string, t: string, a: number, b: number) => ({ id, text: t, startMs: a, endMs: b });
+    const cues = [c('1', 'a', 0, 1000), c('2', 'b', 1500, 2500), c('3', 'c', 2600, 3500), c('4', 'd', 9000, 10000), c('5', 'e', 10100, 11000)];
+    const g = displayGroups(cues, true);
+    expect(g.map((x) => x.text)).toEqual(['a\nb', 'c', 'd\ne']);
+    expect(g[0]).toMatchObject({ startMs: 0, endMs: 2500, revealMs: 1500 });
+    expect(displayAt(cues, true, 1200)).toMatchObject({ text: 'a\nb', hideFromLine: 1 });
+    expect(displayAt(cues, true, 1600)?.hideFromLine).toBeUndefined();
+    expect(displayGroups(cues, false)).toHaveLength(5);
   });
 });

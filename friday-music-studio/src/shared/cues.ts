@@ -207,21 +207,36 @@ export function shiftCues(cues: LyricCue[], deltaMs: number, durationMs: number 
     .sort((a, b) => a.startMs - b.startMs);
 }
 
+export interface DisplayGroup {
+  startMs: number;
+  endMs: number;
+  text: string;
+  /** Two-line groups: the second line is sung from here; it stays hidden until then. */
+  revealMs?: number;
+}
+
 /**
- * Shows two lyric lines on screen together (line 1 over line 2). Neighbouring one-line cues are joined in pairs while
- * the singing is continuous; a long pause starts a new pair. Cues that already have two or more lines are left alone.
+ * What is on screen. With two lines at a time, neighbouring one-line cues share a screen while the singing is
+ * continuous (a pause longer than maxGapMs starts a new pair). The second line only appears when it is sung.
  */
-export function pairCues(cues: LyricCue[], makeId: () => string, maxGapMs = 2500): LyricCue[] {
-  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
-  const out: LyricCue[] = [];
+export function displayGroups(cues: LyricCue[], twoLines: boolean, maxGapMs = 2500): DisplayGroup[] {
+  const sorted = [...cues].filter((c) => c.endMs > c.startMs).sort((a, b) => a.startMs - b.startMs);
+  const out: DisplayGroup[] = [];
   for (let i = 0; i < sorted.length; i++) {
     const a = sorted[i]!;
     const b = sorted[i + 1];
     const single = (c: LyricCue) => !c.text.includes('\n');
-    if (b && single(a) && single(b) && b.startMs - a.endMs <= maxGapMs) {
-      out.push({ id: makeId(), startMs: a.startMs, endMs: Math.max(b.endMs, a.endMs), text: `${a.text}\n${b.text}` });
+    if (twoLines && b && single(a) && single(b) && b.startMs - a.endMs <= maxGapMs) {
+      out.push({ startMs: a.startMs, endMs: Math.max(a.endMs, b.endMs), text: `${a.text}\n${b.text}`, revealMs: Math.max(b.startMs, a.startMs) });
       i++;
-    } else out.push(a);
+    } else out.push({ startMs: a.startMs, endMs: a.endMs, text: a.text });
   }
   return out;
+}
+
+/** The group on screen at a time, plus how many of its lines are visible yet. */
+export function displayAt(cues: LyricCue[], twoLines: boolean, timeMs: number): (DisplayGroup & { hideFromLine?: number }) | null {
+  const g = displayGroups(cues, twoLines).find((x) => timeMs >= x.startMs && timeMs < x.endMs);
+  if (!g) return null;
+  return g.revealMs !== undefined && timeMs < g.revealMs ? { ...g, hideFromLine: 1 } : g;
 }

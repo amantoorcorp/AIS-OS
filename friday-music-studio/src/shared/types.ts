@@ -57,6 +57,8 @@ export interface Branding {
   lyricPosition: LyricPosition;
   /** Left edge of the lyrics lines up with the HEATDRIFT mark. Missing = centred. */
   lyricAlign?: 'center' | 'left';
+  /** 2 = show two lyric lines at a time (the second appears when it is sung). Missing = 1. */
+  lyricLines?: 1 | 2;
   /** Moves the lyrics sideways, as a % of frame width (-45 left .. 45 right). */
   lyricOffsetX: number;
   /** Moves the lyrics up or down, as a % of frame height (-45 up .. 45 down). */

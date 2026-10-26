@@ -4,7 +4,7 @@ import type { ScreenProps } from '../App';
 import { LyricPreview } from '../components/LyricPreview';
 import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, useAction } from '../components/common';
 import { EmptyState, PageHeader } from '../components/ui';
-import { activeCue, formatMs } from '../../shared/cues';
+import { displayAt, formatMs } from '../../shared/cues';
 import { clampShort, SHORT_MAX_MS, SHORT_MIN_MS, suggestHookStart, suggestShortParts } from '../../shared/shorts';
 import type { ProjectDetail, RenderProgressEvent } from '../../shared/types';
 
@@ -275,7 +275,7 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
     void audioRef.current?.play();
     setPlaying(true);
   };
-  const current = activeCue(cues, nowMs);
+  const shown = displayAt(cues, project?.branding.lyricLines === 2, nowMs);
   const rendering = render?.status === 'running';
   const shorts = (detail?.renders ?? []).filter((r) => (r.probe?.height ?? 0) > (r.probe?.width ?? 0));
   const endMs = range.startMs + range.lengthMs;
@@ -400,7 +400,8 @@ export function Shorts({ projectId, setProjectId, open }: ScreenProps) {
                 <LyricPreview
                   branding={project.branding}
                   background={null}
-                  cue={current}
+                  cue={shown ? { id: 'shown', startMs: shown.startMs, endMs: shown.endMs, text: shown.text } : null}
+                  hideFromLine={shown?.hideFromLine}
                   short={{ focusX: focus.x, focusY: focus.y, zoom, fit, dim, imageAspect, assetId: picture?.id ?? null, onPan: (x, y) => setFocus({ x, y }) }}
                 />
               </div>

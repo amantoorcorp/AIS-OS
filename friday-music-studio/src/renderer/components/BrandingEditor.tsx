@@ -68,6 +68,20 @@ export function BrandingEditor({ value, onSave, logoName, onImportLogo }: { valu
         <input type="range" min={0} max={0.8} step={0.05} value={b.backgroundDim} onChange={(e) => setB({ ...b, backgroundDim: Number(e.target.value) })} />
       </label>
       <label className="field">
+        <span>Lines on screen</span>
+        <select value={b.lyricLines ?? 1} onChange={(e) => setB({ ...b, lyricLines: Number(e.target.value) === 2 ? 2 : 1 })}>
+          <option value={1}>One line at a time</option>
+          <option value={2}>Two lines (the second appears when it is sung)</option>
+        </select>
+      </label>
+      <label className="field">
+        <span>Lyric alignment</span>
+        <select value={b.lyricAlign ?? 'center'} onChange={(e) => setB({ ...b, lyricAlign: e.target.value === 'left' ? 'left' : 'center' })}>
+          <option value="center">Centred</option>
+          <option value="left">Left, lined up with the mark</option>
+        </select>
+      </label>
+      <label className="field">
         <span>Lyric position</span>
         <select value={b.lyricPosition} onChange={(e) => setB({ ...b, lyricPosition: e.target.value as Branding['lyricPosition'] })}>
           <option value="center">Centre</option>
