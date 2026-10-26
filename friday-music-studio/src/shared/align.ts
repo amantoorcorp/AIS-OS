@@ -80,10 +80,19 @@ function editDistance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
+/** Sound-alike spelling: speech models write "nour" as "nor", "naur" or "noor", and double letters come and go. */
+function phonetic(w: string): string {
+  return w.replace(/ou|oo|au|aw|oa/g, 'o').replace(/(.)\1+/g, '$1');
+}
+
 export function similarity(a: string, b: string): number {
   if (a === b) return 1;
   if (a.length < 3 || b.length < 3) return 0;
-  return 1 - editDistance(a, b) / Math.max(a.length, b.length);
+  const plain = 1 - editDistance(a, b) / Math.max(a.length, b.length);
+  const pa = phonetic(a);
+  const pb = phonetic(b);
+  const sound = pa === pb ? 0.95 : 1 - editDistance(pa, pb) / Math.max(pa.length, pb.length);
+  return Math.max(plain, sound);
 }
 
 /** Long, rare words say more than "i" or "no". */
@@ -112,7 +121,15 @@ export function alignLyrics(lines: string[], heard: HeardWord[], opts: AlignOpti
     return sim >= MIN_SIM ? weight(lw[i]!.word) * sim : MISMATCH;
   };
 
-  // Needleman-Wunsch with cheap gaps. 0 = diagonal, 1 = skip lyric word, 2 = skip heard word.
+  // The speech model often glues two sung words into one ("ya nour" -> "yanor"). Score one heard word
+  // against two lyric words of the same line joined together.
+  const pairScore = (i: number, j: number): number => {
+    if (i < 1 || lw[i - 1]!.line !== lw[i]!.line) return Number.NEGATIVE_INFINITY;
+    const sim = similarity(lw[i - 1]!.word + lw[i]!.word, hw[j]!.word);
+    return sim >= MIN_SIM ? (weight(lw[i - 1]!.word) + weight(lw[i]!.word)) * sim : Number.NEGATIVE_INFINITY;
+  };
+
+  // Needleman-Wunsch with cheap gaps. 0 = diagonal, 1 = skip lyric word, 2 = skip heard word, 3 = two lyric words = one heard word.
   const W = m + 1;
   const H = new Float32Array((n + 1) * W);
   const back = new Uint8Array((n + 1) * W);
@@ -131,6 +148,13 @@ export function alignLyrics(lines: string[], heard: HeardWord[], opts: AlignOpti
       const left = H[i * W + j - 1]! + GAP;
       let best = diag;
       let dir = 0;
+      if (i >= 2) {
+        const pair = H[(i - 2) * W + j - 1]! + pairScore(i - 1, j - 1);
+        if (pair > best) {
+          best = pair;
+          dir = 3;
+        }
+      }
       if (up > best) {
         best = up;
         dir = 1;
@@ -150,7 +174,12 @@ export function alignLyrics(lines: string[], heard: HeardWord[], opts: AlignOpti
   let j = m;
   while (i > 0 || j > 0) {
     const dir = back[i * W + j]!;
-    if (i > 0 && j > 0 && dir === 0) {
+    if (i > 1 && j > 0 && dir === 3) {
+      matchOf[i - 1] = j - 1;
+      matchOf[i - 2] = j - 1;
+      i -= 2;
+      j--;
+    } else if (i > 0 && j > 0 && dir === 0) {
       if (similarity(lw[i - 1]!.word, hw[j - 1]!.word) >= MIN_SIM) matchOf[i - 1] = j - 1;
       i--;
       j--;

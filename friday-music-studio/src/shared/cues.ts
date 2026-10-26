@@ -206,3 +206,22 @@ export function shiftCues(cues: LyricCue[], deltaMs: number, durationMs: number 
     })
     .sort((a, b) => a.startMs - b.startMs);
 }
+
+/**
+ * Shows two lyric lines on screen together (line 1 over line 2). Neighbouring one-line cues are joined in pairs while
+ * the singing is continuous; a long pause starts a new pair. Cues that already have two or more lines are left alone.
+ */
+export function pairCues(cues: LyricCue[], makeId: () => string, maxGapMs = 2500): LyricCue[] {
+  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
+  const out: LyricCue[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i]!;
+    const b = sorted[i + 1];
+    const single = (c: LyricCue) => !c.text.includes('\n');
+    if (b && single(a) && single(b) && b.startMs - a.endMs <= maxGapMs) {
+      out.push({ id: makeId(), startMs: a.startMs, endMs: Math.max(b.endMs, a.endMs), text: `${a.text}\n${b.text}` });
+      i++;
+    } else out.push(a);
+  }
+  return out;
+}

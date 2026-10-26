@@ -14,6 +14,8 @@ const MIN_WINDOW_MS = 2000;
 /** The model's output is sensitive to where the slice starts, so try a few starts. */
 const START_SHIFTS_MS = [0, 600, -600, 1200, -1200];
 const GOOD_ENOUGH = 0.8;
+/** Hinted output with more than this many times the expected words is the hint echoed over silence. */
+const ECHO_FACTOR = 1.6;
 
 export interface AutoTimeResult {
   lines: AlignedLine[];
@@ -42,12 +44,16 @@ export async function autoTimeLines(lines: string[], ears: Ears, durationMs: num
     if (to - from >= MIN_WINDOW_MS) {
       const runLines = out.slice(i, j).map((l) => l.text);
       const prompt = runLines.join(' ').split(/\s+/).slice(0, MAX_PROMPT_WORDS).join(' ');
+      const expectedWords = prompt.split(/\s+/).length;
       let best: AlignedLine[] | null = null;
       let bestCount = 0;
       for (const shift of START_SHIFTS_MS) {
         const start = Math.max(0, from + shift);
         if (to - start < MIN_WINDOW_MS) continue;
-        const second = alignLyrics(runLines, await ears.hear(start, to, prompt), { audioDurationMs: to });
+        const heardWords = await ears.hear(start, to, prompt);
+        // A hint over music with no words makes the model repeat the hint again and again. Such output is an echo, not singing.
+        if (heardWords.length > ECHO_FACTOR * expectedWords + 3) continue;
+        const second = alignLyrics(runLines, heardWords, { audioDurationMs: to });
         const count = second.lines.filter((l) => l.timed).length;
         if (count > bestCount) {
           best = second.lines;

@@ -96,3 +96,14 @@ describe('layoutCue fitting', () => {
     expect(layoutCue('Let a little colour fill the empty space').lines).toHaveLength(1);
   });
 });
+
+describe('pairCues', () => {
+  it('joins neighbouring lines two by two and starts a new pair after a long pause', async () => {
+    const { pairCues } = await import('../src/shared/cues');
+    let n = 0;
+    const c = (t: string, a: number, b: number) => ({ id: `id${n++}`, text: t, startMs: a, endMs: b });
+    const out = pairCues([c('a', 0, 1000), c('b', 1100, 2000), c('c', 2100, 3000), c('d', 9000, 10000), c('e', 10100, 11000)], () => `n${n++}`);
+    expect(out.map((x) => x.text)).toEqual(['a\nb', 'c', 'd\ne']);
+    expect(out[0]).toMatchObject({ startMs: 0, endMs: 2000 });
+  });
+});

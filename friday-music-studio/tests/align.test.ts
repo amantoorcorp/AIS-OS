@@ -107,3 +107,22 @@ describe('autoTimeLines', () => {
     expect(r.lines[2]!.estimated).toBeUndefined();
   });
 });
+
+describe('sound-alike and glued words', () => {
+  it('matches "Yannor" to "Ya Nour" and keeps the lines in order', async () => {
+    const { alignLyrics } = await import('../src/shared/align');
+    const heard = [
+      { text: 'Yannor,', startMs: 1000, endMs: 1500 },
+      { text: 'Yannor', startMs: 1600, endMs: 2200 },
+      { text: 'Lead', startMs: 2500, endMs: 2800 },
+      { text: 'me', startMs: 2800, endMs: 3000 },
+      { text: 'through', startMs: 3000, endMs: 3300 },
+      { text: 'the', startMs: 3300, endMs: 3400 },
+      { text: 'night', startMs: 3400, endMs: 3900 },
+    ];
+    const r = alignLyrics(['Ya Nour, ya Nour', 'Lead me through the night'], heard, { audioDurationMs: 10000 });
+    expect(r.lines.map((l) => l.timed)).toEqual([true, true]);
+    expect(r.lines[0]!.startMs).toBe(1000);
+    expect(r.lines[1]!.startMs).toBe(2500);
+  });
+});
