@@ -7,7 +7,7 @@ import { EmptyState, PageHeader, Tabs } from '../components/ui';
 import { useDirtyGuard } from '../guard';
 import { Badge, ErrorBanner, fmtBytes, fmtDate, Section, SourceBadge, useAction } from '../components/common';
 import { activeCue, cuesFromLyrics, distributeEvenly, shiftCues, formatMs, parseTime, validateCues } from '../../shared/cues';
-import { BACKGROUND_PRESETS, skyLyricBranding } from '../../shared/defaults';
+import { BACKGROUND_PRESETS, cinematicLoraBranding, skyLyricBranding } from '../../shared/defaults';
 import type { Branding, LyricCue, ProjectDetail, RenderProgressEvent } from '../../shared/types';
 
 const newId = () => crypto.randomUUID();
@@ -433,6 +433,19 @@ export function VideoStudio({ projectId, setProjectId, open, embedded }: ScreenP
                 Apply Sky Lyric style
               </button>
               <span className="muted small-text">Brush capitals, still picture, logo bottom right.</span>
+            </div>
+            <div className="row wrap">
+              <button
+                onClick={() =>
+                  run(async () => {
+                    await api.updateProject(project.id, { branding: cinematicLoraBranding(project.branding) });
+                    await load();
+                  })
+                }
+              >
+                Apply Cinematic Lora style
+              </button>
+              <span className="muted small-text">Soft serif, two lines on the left, small HEATDRIFT mark top left, your picture untouched.</span>
             </div>
             <div className="presets">
               {BACKGROUND_PRESETS.map((p) => (

@@ -55,6 +55,8 @@ export interface Branding {
   /** Used when no background asset is chosen. */
   backgroundColor: string;
   lyricPosition: LyricPosition;
+  /** Left edge of the lyrics lines up with the HEATDRIFT mark. Missing = centred. */
+  lyricAlign?: 'center' | 'left';
   /** Moves the lyrics sideways, as a % of frame width (-45 left .. 45 right). */
   lyricOffsetX: number;
   /** Moves the lyrics up or down, as a % of frame height (-45 up .. 45 down). */

@@ -115,7 +115,7 @@ export function LyricPreview({
       {layout && (
         <div
           className={`lyric ${branding.lyricPosition}`}
-          style={{ transform: lyricTransform(branding, short ? 1.7778 : 0.5625), fontSize: `calc(${layout.fontPx} / ${ref} * 100cqw)`, fontFamily: `"${branding.fontFamily}", sans-serif`, ...lyricLook(branding, ref), ...lowerStyle }}
+          style={{ transform: lyricTransform(branding, short ? 1.7778 : 0.5625), ...(branding.lyricAlign === 'left' ? { left: `calc(${short ? 80 : 120} / ${ref} * 100cqw)`, textAlign: 'left' as const } : {}), fontSize: `calc(${layout.fontPx} / ${ref} * 100cqw)`, fontFamily: `"${branding.fontFamily}", sans-serif`, ...lyricLook(branding, ref), ...lowerStyle }}
         >
           {layout.lines.map((l, i) => (
             <div key={i}>{l}</div>

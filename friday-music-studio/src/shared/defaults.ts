@@ -43,6 +43,7 @@ export const BUNDLED_FONTS = [
   { family: 'Oswald', file: 'Oswald-Variable.ttf', licence: 'OFL-1.1' },
   { family: 'Playfair Display', file: 'PlayfairDisplay-Variable.ttf', licence: 'OFL-1.1' },
   { family: 'Dancing Script', file: 'DancingScript-Variable.ttf', licence: 'OFL-1.1' },
+  { family: 'Lora', file: 'Lora-Variable.ttf', licence: 'OFL-1.1' },
   { family: 'Raleway', file: 'Raleway-Regular.ttf', licence: 'OFL-1.1', boldFile: 'Raleway-Bold.ttf' },
   { family: 'Abril Fatface', file: 'AbrilFatface-Regular.ttf', licence: 'OFL-1.1' },
   { family: 'Fredericka the Great', file: 'FrederickaTheGreat-Regular.ttf', licence: 'OFL-1.1' },
@@ -80,6 +81,29 @@ export function skyLyricBranding(current: Branding): Branding {
     // Drift zooms the picture in 15% and pans it, which crops user pictures. Opt in from Branding.
     backgroundMotion: 'none',
     backgroundFit: 'whole',
+  };
+}
+
+/** One-click "cinematic" look: soft serif, two lines on the left, small spaced mark top left, picture untouched. */
+export function cinematicLoraBranding(current: Branding): Branding {
+  return {
+    ...current,
+    fontFamily: 'Lora',
+    textCase: 'as_written',
+    textScale: 1.45,
+    lyricBold: false,
+    lyricPosition: 'center',
+    lyricAlign: 'left',
+    lyricOffsetX: 0,
+    lyricOffsetY: 0,
+    letterSpacing: 0,
+    lyricOutline: 0,
+    lyricColor: '#FFF3E0',
+    watermarkText: current.watermarkText || 'HEATDRIFT',
+    watermarkPosition: 'top_left',
+    backgroundDim: 0,
+    backgroundMotion: 'none',
+    backgroundFit: 'fill',
   };
 }
 

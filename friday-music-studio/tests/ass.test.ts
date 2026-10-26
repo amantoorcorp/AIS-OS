@@ -62,3 +62,14 @@ describe('ass', () => {
     expect(ass).toContain('Style: Lyric,Bebas Neue,84,&H0000CCFF,&H0000CCFF,&H90000000,&H50000000,0,0,0,0,100,100,6,0,1,8,5,');
   });
 });
+
+describe('Cinematic Lora style', () => {
+  it('uses Lora, aligns the lyrics to the left margin and keeps the picture undimmed', async () => {
+    const { cinematicLoraBranding, DEFAULT_BRANDING } = await import('../src/shared/defaults');
+    const b = cinematicLoraBranding(DEFAULT_BRANDING);
+    expect(b).toMatchObject({ fontFamily: 'Lora', lyricAlign: 'left', backgroundDim: 0, watermarkPosition: 'top_left' });
+    const ass = buildAss([{ id: 'a', startMs: 0, endMs: 3000, text: 'one\ntwo' }], b, 3000);
+    expect(ass).toMatch(/Style: Lyric,Lora,84,[^\n]*,4,120,120/); // alignment 4 = middle left
+    expect(ass).toMatch(/Style: Mark,Lora,34/);
+  });
+});
