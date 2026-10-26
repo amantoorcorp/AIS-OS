@@ -195,6 +195,8 @@ export interface AutoTimeResponse {
   coverage: number;
   /** suno_embedded: timed lyrics found inside the audio file. speech: heard by the local speech model. */
   source: 'suno_embedded' | 'speech';
+  /** True when the singing was separated from the music first (more accurate). */
+  vocalsIsolated?: boolean;
 }
 
 export interface ToolStatus {
@@ -251,6 +253,8 @@ export interface AppTools {
   whisper: { found: boolean; path: string | null };
   speechModel: { found: boolean; name: string | null };
   upscaler: boolean;
+  /** Demucs is installed, so singing can be separated from the music before timing lyrics. */
+  vocalIsolation: boolean;
   dataDir: string;
   libraryDir: string;
 }

@@ -26,6 +26,7 @@ import type {
   ToolStatus,
 } from '../shared/types';
 import { Store } from './db';
+import { demucsInstalled, ensureVocals } from './vocals';
 import { buildAss } from './render/ass';
 import { checkFfmpeg, probeMedia, type RenderSpec } from './render/ffmpeg';
 import { MockProvider } from './providers/mock';
@@ -322,7 +323,12 @@ export class StudioService {
       if (!whisperPath) throw new Error('Auto timing needs whisper.cpp. In Terminal run: brew install whisper-cpp');
       if (!modelPath) throw new Error(`Auto timing needs a speech model. Put ggml-small.en.bin in: ${path.join(this.dataDir, 'models')}`);
     }
-    const ears = whisperPath && modelPath ? await openEars(audio.storedPath, { ffmpegPath: this.ffmpegPath(), whisperPath, modelPath }) : null;
+    // With Demucs installed, the singing is separated from the music first and heard on its own.
+    let vocalsPath: string | null = null;
+    if (whisperPath && modelPath && (await demucsInstalled(this.dataDir))) {
+      vocalsPath = await ensureVocals({ dataDir: this.dataDir, ffmpegPath: this.ffmpegPath(), audioPath: audio.storedPath, cacheDir: path.join(this.projectDir(projectId), 'cache'), cacheKey: audio.asset.id }).catch(() => null);
+    }
+    const ears = whisperPath && modelPath ? await openEars(vocalsPath ?? audio.storedPath, { ffmpegPath: this.ffmpegPath(), whisperPath, modelPath }, { vocalsOnly: vocalsPath !== null }) : null;
     try {
       const result = useEmbedded
         ? await autoTimeFromEmbedded(lines, windows, ears, durationMs)
@@ -337,6 +343,7 @@ export class StudioService {
         unheardLines: result.lines.filter((l) => !l.timed).map((l) => l.text),
         coverage: result.coverage,
         source: useEmbedded ? 'suno_embedded' : 'speech',
+        vocalsIsolated: vocalsPath !== null,
       };
     } finally {
       await ears?.close();
@@ -884,6 +891,7 @@ export class StudioService {
       whisper: { found: !!whisper, path: whisper },
       speechModel: { found: !!model, name: model ? path.basename(model) : null },
       upscaler: await upscalerInstalled(this.dataDir),
+      vocalIsolation: await demucsInstalled(this.dataDir),
       dataDir: this.dataDir,
       libraryDir: this.libraryDir(),
     };

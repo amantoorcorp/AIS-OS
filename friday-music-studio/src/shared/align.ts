@@ -82,7 +82,11 @@ function editDistance(a: string, b: string): number {
 
 /** Sound-alike spelling: speech models write "nour" as "nor", "naur" or "noor", and double letters come and go. */
 function phonetic(w: string): string {
-  return w.replace(/ou|oo|au|aw|oa/g, 'o').replace(/(.)\1+/g, '$1');
+  return w
+    .replace(/^kn/, 'n')
+    .replace(/ou|oo|au|aw|ow|oa/g, 'o')
+    .replace(/([aeiou])r$/, '$1')
+    .replace(/(.)\1+/g, '$1');
 }
 
 export function similarity(a: string, b: string): number {

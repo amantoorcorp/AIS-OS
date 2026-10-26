@@ -58,6 +58,12 @@ export function SettingsScreen() {
             <code>{setup.speechModel.name ?? 'not installed'}</code>
           </div>
           <div className="tool-row">
+            <span className={`dot ${setup.vocalIsolation ? 'ok' : ''}`} />
+            <b>Vocal isolation</b>
+            <span className="muted small-text">{setup.vocalIsolation ? 'Singing is separated from the music before lyrics are timed. Much more accurate.' : 'Optional. Install with scripts/install-vocal-isolation.sh (about 0.5 GB).'}</span>
+            <code>{setup.vocalIsolation ? 'installed' : 'not installed'}</code>
+          </div>
+          <div className="tool-row">
             <span className={`dot ${setup.upscaler ? 'ok' : ''}`} />
             <b>AI picture sharpening</b>
             <span className="muted small-text">{setup.upscaler ? 'Ready for 4K exports of small pictures.' : 'Optional. Install with scripts/install-upscaler.sh.'}</span>

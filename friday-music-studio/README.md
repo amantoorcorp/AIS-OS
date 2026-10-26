@@ -180,3 +180,6 @@ A mix that includes placeholder (mock) audio stays marked mock and cannot pass r
 
 ## Layout
 The sidebar is grouped: Home, Create (Song, Video, Shorts, Mixes), Publish (Release), System (Connections, Settings). Pick the project once in the top bar. Home shows each project's next step. Video Studio uses tabs: Lyrics & timing, Look, Export. See `docs/UI-AUDIT.md`.
+
+## Better lyric timing (vocal isolation)
+`scripts/install-vocal-isolation.sh` installs Demucs and a stronger speech model (about 1 GB, runs on this Mac). Auto timing then separates the singing from the music (about 1.5 minutes per song, remembered afterwards), listens to each sung stretch on its own, and matches your lyrics. Settings shows whether it is installed.
