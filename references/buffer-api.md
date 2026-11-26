@@ -24,13 +24,29 @@ Social scheduling tool. Web app lives at publish.buffer.com. Researched 2026-11-
 - Images and videos: same mutation, with a video (or image) entry in the `assets` array.
 - Media has to be at a **public URL**. Buffer fetches it when the post is created or published.
 
-## TikTok notes
-- Trending TikTok sounds **can't** be added on auto-publish, because TikTok's API doesn't expose its music library.
-- Posts that go through notification or reminder publishing stay saved in Buffer if you miss the notification. They don't publish on their own.
+## Channels in scope: Instagram, Facebook, YouTube
+TikTok and the other networks are out of scope.
+
+Per-network settings go in an optional `metadata` object on the post. Its type in the schema is `PostInputMetaData`. Exact field names aren't confirmed yet.
+
+### Instagram
+- Post types: feed post or Reel. A Reel needs exactly one video with a valid public URL.
+- Video: MP4 or MOV only, 100MB max (from Buffer's support article; may be out of date).
+- Known bug (Buffer roadmap): `firstComment` set through the API gets silently dropped. Add first comments by hand until Buffer fixes it.
+- Reported issue: Buffer downloads the video in the background after the post is created, so a Reel can fail without any error. Check it actually went out.
+
+### Facebook
+- Any video with a 9:16 aspect ratio gets published as a Reel.
+- Facebook ignores the thumbnail you pick in Buffer.
+
+### YouTube
+- Supports Shorts. One post can set the title, privacy setting and category.
+- Custom thumbnails aren't supported through Buffer. Set them in YouTube Studio.
+- Shorts file limit is 10GB.
 
 ## To confirm once the docs are reachable
 - Rate limits
-- Exact `createPost` input fields, and which TikTok-specific options exist
+- Exact `PostInputMetaData` field names for Instagram, Facebook and YouTube
 - Which Buffer plan the API and MCP need
 
 ## Sources
@@ -38,4 +54,6 @@ Social scheduling tool. Web app lives at publish.buffer.com. Researched 2026-11-
 - https://developers.buffer.com/reference.md
 - https://developers.buffer.com/guides/integrations/claude
 - https://buffer.com/integrations/claude
-- https://buffer.com/resources/tiktok-reminders/
+- https://support.buffer.com/article/616-uploading-and-sharing-links-to-videos
+- https://developers.buffer.com/roadmap
+- https://buffer.com/resources/coding-kitty-case-study/
